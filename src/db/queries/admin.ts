@@ -13,11 +13,6 @@ export async function getStats() {
     .from(schema.songs)
     .where(eq(schema.songs.state, SONG_STATE.PUBLIC))
 
-  const [draftsRow] = await db
-    .select({ count: sql<number>`COUNT(*)`.as("c") })
-    .from(schema.songs)
-    .where(eq(schema.songs.state, SONG_STATE.PENDING))
-
   const [usersRow] = await db
     .select({ count: sql<number>`COUNT(*)`.as("c") })
     .from(schema.users)
@@ -33,7 +28,6 @@ export async function getStats() {
 
   return {
     songs: songsRow?.count ?? 0,
-    drafts: draftsRow?.count ?? 0,
     users: usersRow?.count ?? 0,
     canconers: canconersRow?.count ?? 0,
     pending: pendingRow?.count ?? 0,
@@ -167,7 +161,7 @@ export function listSongsForAdmin(opts: {
   analysis: AdminAnalysisFilter
 }) {
   const original = alias(schema.songs, "original")
-  const conditions: SQL[] = [ne(schema.songs.state, SONG_STATE.PENDING)]
+  const conditions: SQL[] = []
   if (opts.kind === "public") conditions.push(eq(schema.songs.state, SONG_STATE.PUBLIC))
   if (opts.kind === "private") {
     conditions.push(eq(schema.songs.state, SONG_STATE.PRIVATE), isNull(schema.songs.originalSongId))
@@ -253,7 +247,6 @@ export function countSongsByKind() {
       n: sql<number>`COUNT(*)`,
     })
     .from(schema.songs)
-    .where(ne(schema.songs.state, SONG_STATE.PENDING))
     .groupBy(schema.songs.state, sql`${schema.songs.originalSongId} IS NOT NULL`)
     .all()
   const counts = { all: 0, public: 0, private: 0, arrangement: 0 }

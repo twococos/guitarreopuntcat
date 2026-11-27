@@ -122,7 +122,7 @@ export const analysisCompactSchema = z.object({
 
 export type AnalysisCompact = z.infer<typeof analysisCompactSchema>
 
-// Mateixa forma que `ImportResult` (src/lib/importers/types.ts)
+// Resultat del worker per a una cançó nova
 export const proposalResultSchema = z.object({
   title: z.string().min(1).max(300),
   artist: z.string().min(1).max(300),

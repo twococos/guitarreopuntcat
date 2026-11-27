@@ -38,7 +38,7 @@ interface SongbookResult {
 interface SearchResponse {
   artists: ArtistResult[]
   songs: SongResult[]
-  /** Privades, arranjaments i propostes de qui cerca (buit sense sessió). */
+  /** Privades i arranjaments de qui cerca (buit sense sessió). */
   own_songs?: OwnSongResult[]
   songbooks?: SongbookResult[]
 }

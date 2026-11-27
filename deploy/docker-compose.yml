@@ -41,10 +41,6 @@ services:
       start_period: 40s
       retries: 3
 
-    # Chromium necessita més memòria compartida de la que Docker dona
-    # per defecte (64 MB) o peta generant PDF llargs.
-    shm_size: 512mb
-
     logging:
       driver: json-file
       options:

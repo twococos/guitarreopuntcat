@@ -50,14 +50,3 @@ export interface CanconerDetail extends CanconerListItem {
   songs: Array<Song & { semitones: number; position: number; arrangement?: QuickArrangement | null }>
 }
 
-// Resposta de GET /api/proposals
-export interface ProposalListItem {
-  id: number
-  status: "pending" | "approved" | "rejected"
-  notes: string | null
-  created_at: string
-  reviewed_at: string | null
-  song: Song
-  user_name: string
-  reviewer_name: string | null
-}

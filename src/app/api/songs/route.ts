@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { songQuerySchema, songCreateSchema } from "@/lib/schemas/song"
 import { listSongs, createSong, isValidOriginal } from "@/db/queries/songs"
-import { cleanupContent } from "@/lib/importers/cleanupContent"
+import { cleanupContent } from "@/lib/songs/cleanupContent"
 import { getSessionUser, requireAuth } from "@/lib/session"
 import { SONG_STATE } from "@/lib/songKind"
 

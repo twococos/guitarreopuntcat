@@ -5,12 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { getT } from "@/lib/i18n"
 import { UserWidget } from "@/components/UserWidget"
 import { StatsCards } from "@/components/admin/StatsCards"
-import { ProposalsTab } from "@/components/admin/ProposalsTab"
+import { ProposalsTab } from "@/components/admin/proposals/ProposalsTab"
 import { SongsTab } from "@/components/admin/SongsTab"
 import { UsersTab } from "@/components/admin/UsersTab"
 import { CanconersTab } from "@/components/admin/CanconersTab"
 import { TranscriptionsTab } from "@/components/admin/TranscriptionsTab"
-import { ImportTab } from "@/components/admin/import/ImportTab"
 import { ReportsTab } from "@/components/admin/ReportsTab"
 import { AnalyticsPanel } from "@/components/admin/analytics/AnalyticsPanel"
 import {
@@ -21,11 +20,10 @@ import {
   IconBookOpen,
   IconWand,
   IconFlag,
-  IconDownload,
 } from "@/components/shared/Icons"
 import { AppHeader } from "@/components/songbook/AppHeader"
 
-type Tab = "stats" | "proposals" | "reports" | "songs" | "users" | "canconers" | "import" | "transcriptions" | "analytics"
+type Tab = "stats" | "proposals" | "reports" | "songs" | "users" | "canconers" | "transcriptions" | "analytics"
 
 const VALID_TABS: Tab[] = [
   "stats",
@@ -34,14 +32,12 @@ const VALID_TABS: Tab[] = [
   "songs",
   "users",
   "canconers",
-  "import",
   "transcriptions",
   "analytics",
 ]
 
 interface Stats {
   songs: number
-  drafts: number
   users: number
   canconers: number
   pending: number
@@ -54,6 +50,8 @@ export default function AdminPage() {
   const searchParams = useSearchParams()
   const initialTab = (() => {
     const t = searchParams.get("tab")
+    // L'antiga pestanya «Importar cançons» ara és part de Propostes
+    if (t === "import") return "proposals"
     return t && (VALID_TABS as string[]).includes(t) ? (t as Tab) : "stats"
   })()
   const [tab, setTabState] = useState<Tab>(initialTab)
@@ -139,12 +137,6 @@ export default function AdminPage() {
           <IconBookOpen /> {t.admin.tabs.canconers}
         </button>
         <button
-          className={`tab ${tab === "import" ? "active" : ""}`}
-          onClick={() => setTab("import")}
-        >
-          <IconDownload /> {t.admin.tabs.importar}
-        </button>
-        <button
           className={`tab ${tab === "transcriptions" ? "active" : ""}`}
           onClick={() => setTab("transcriptions")}
         >
@@ -160,12 +152,13 @@ export default function AdminPage() {
 
       <div id="admin-content">
         {tab === "stats" && <StatsCards />}
-        {tab === "proposals" && <ProposalsTab onChange={loadStats} />}
+        {tab === "proposals" && (
+          <ProposalsTab onChange={loadStats} onGoToQueue={() => setTab("transcriptions")} />
+        )}
         {tab === "reports" && <ReportsTab onChange={loadStats} />}
         {tab === "songs" && <SongsTab focusId={focusId} />}
         {tab === "users" && <UsersTab />}
         {tab === "canconers" && <CanconersTab />}
-        {tab === "import" && <ImportTab onGoToQueue={() => setTab("transcriptions")} />}
         {tab === "transcriptions" && <TranscriptionsTab />}
         {tab === "analytics" && <AnalyticsPanel />}
       </div>

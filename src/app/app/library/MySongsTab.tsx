@@ -10,7 +10,6 @@ import {
   IconLock,
   IconPencil,
   IconPlus,
-  IconSend,
   IconTrash,
 } from "@/components/shared/Icons"
 import { getT } from "@/lib/i18n"
@@ -31,7 +30,6 @@ interface MySong {
     artist_slug: string | null
     song_slug: string | null
   } | null
-  rejection_notes: string | null
   songbook_count: number
   created_at: string | null
   updated_at: string | null
@@ -182,9 +180,6 @@ export function MySongsTab() {
                   <div className="library-card-title">{s.title}</div>
                   <div className="library-card-meta">
                     {s.artist} · {s.key}
-                    {s.rejection_notes !== null && (
-                      <span className="library-status status-rejected">{tt.propostaRebutjada}</span>
-                    )}
                     <span className={`library-status status-${s.kind}`}>
                       {s.kind === "arrangement" ? tt.tipusArranjament : tt.tipusPrivada}
                     </span>
@@ -233,15 +228,6 @@ export function MySongsTab() {
                           <button type="button" className="library-action" onClick={() => addToSongbook(s)}>
                             <IconPlus /> {tt.afegirCanconer}
                           </button>
-                          {s.kind === "private" && (
-                            <Link
-                              href={`/app/editor?id=${s.id}`}
-                              className="library-action"
-                              title={tt.proposarHint}
-                            >
-                              <IconSend /> {s.rejection_notes !== null ? tt.tornarAProposar : tt.proposar}
-                            </Link>
-                          )}
                         </div>
                       </>
                     )}
@@ -264,15 +250,7 @@ export function MySongsTab() {
 
       <section className="library-col library-col-right">
         {active && activeSong ? (
-          <>
-            {active.rejection_notes && (
-              <div className="library-feedback-box">
-                <strong>{tt.retroaccioAdmin}</strong>
-                <p>{active.rejection_notes}</p>
-              </div>
-            )}
-            <SongView song={activeSong} semitones={0} />
-          </>
+          <SongView song={activeSong} semitones={0} />
         ) : (
           <div className="library-placeholder">
             <p>{tt.seleccionaCanco}</p>

@@ -147,8 +147,9 @@ export default async function SongsIndexPage({ searchParams }: Props) {
 
         {total === 0 && (
           <p className="songs-index-empty">
-            Quan hi hagi cançons publicades, apareixeran aquí.{" "}
-            <MobileGateLink href="/app">{t.public.songsIndex.vesALEditor}</MobileGateLink> per proposar-ne.
+            {t.public.songsIndex.buitPrefix}{" "}
+            <MobileGateLink href="/app">{t.public.songsIndex.obreLApp}</MobileGateLink>{" "}
+            {t.public.songsIndex.buitSufix}
           </p>
         )}
       </div>

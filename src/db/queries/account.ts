@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm"
 import { db, schema } from "@/db/client"
+import { proposalCountsForUser } from "./proposals"
 
 // ─── Tipus públic de resum de compte ────────────────────────
 export type AccountSummary = {
@@ -32,16 +33,7 @@ export async function getAccountSummary(userId: number): Promise<AccountSummary 
     .from(schema.canconers)
     .where(eq(schema.canconers.userId, userId))
 
-  const [proposalRow] = await db
-    .select({ count: sql<number>`COUNT(*)`.as("c") })
-    .from(schema.songProposals)
-    .where(eq(schema.songProposals.userId, userId))
-
-  const [pendingRow] = await db
-    .select({ count: sql<number>`COUNT(*)`.as("c") })
-    .from(schema.songProposals)
-    // Filtre combinat: usuari + estat pendent
-    .where(and(eq(schema.songProposals.userId, userId), eq(schema.songProposals.status, "pending")))
+  const proposals = proposalCountsForUser(userId)
 
   return {
     id: user.id,
@@ -51,8 +43,8 @@ export async function getAccountSummary(userId: number): Promise<AccountSummary 
     google_name: user.googleName ?? null,
     created_at: user.createdAt ?? null,
     canconer_count: canconerRow?.count ?? 0,
-    proposal_count: proposalRow?.count ?? 0,
-    pending_proposal_count: pendingRow?.count ?? 0,
+    proposal_count: proposals.total,
+    pending_proposal_count: proposals.pending,
   }
 }
 

@@ -52,15 +52,14 @@ export const public_ = {
   songsIndex: {
     saltarAInicialAriaLabel: "Saltar a inicial",
     modeIndexAriaLabel: "Mode d'índex",
-    vesALEditor: "Vés a l'editor",
+    buitPrefix: "Quan hi hagi cançons publicades, apareixeran aquí.",
+    obreLApp: "Obre l'app",
+    buitSufix: "i proposa'n amb «+ Nova cançó».",
     catalogCancons: "Catàleg de cançons",
     catalogArtistes: "Catàleg d'artistes",
     perCanco: "Per cançó",
     perArtista: "Per artista",
     encaNoPublicat: "Encara no hi ha res publicat",
-    buitText: (editorHref: string) =>
-      `Quan hi hagi cançons publicades, apareixeran aquí. ` +
-      `<a href="${editorHref}">Vés a l'editor</a> per proposar-ne.`,
     countCancons: (n: number) => (n === 1 ? "1 cançó" : `${n} cançons`),
     countArtistes: (n: number) => (n === 1 ? "1 artista" : `${n} artistes`),
   },
@@ -79,7 +78,6 @@ export const public_ = {
     arranjamentDe: "Arranjament de",
     nomesTu: "només el veus tu",
     cancoPrivada: "Cançó privada: només la veus tu",
-    propostaPendent: "Proposta pendent de revisió: només la veus tu",
     controls: {
       ariaLabel: "Controls de la cançó",
       transposicio: "Transposició",

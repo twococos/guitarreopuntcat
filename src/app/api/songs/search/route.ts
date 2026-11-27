@@ -29,7 +29,7 @@ const querySchema = z.object({
  *     own_songs: SongListItem[], songbooks: PublicSongbookSummary[] }
  *
  * Públic. `songs` i `artists` només de cançons públiques; `own_songs` són
- * les privades, arranjaments i propostes de qui cerca (buit sense sessió);
+ * les privades i arranjaments de qui cerca (buit sense sessió);
  * `songbooks`, cançoners públics.
  */
 export async function GET(request: Request) {

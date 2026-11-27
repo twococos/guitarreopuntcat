@@ -4,7 +4,6 @@ import { getT } from "@/lib/i18n"
 
 interface Stats {
   songs: number
-  drafts: number
   users: number
   canconers: number
   pending: number
@@ -30,10 +29,10 @@ export function StatsCards() {
         <div className="stat-label">{t.admin.statsCards.canconsPubliques}</div>
       </div>
       <div className="stat-card">
-        <div className="stat-num" id="sn-drafts">
-          {stats?.drafts ?? "—"}
+        <div className="stat-num" id="sn-pending">
+          {stats?.pending ?? "—"}
         </div>
-        <div className="stat-label">{t.admin.statsCards.esborranys}</div>
+        <div className="stat-label">{t.admin.statsCards.propostesPendents}</div>
       </div>
       <div className="stat-card">
         <div className="stat-num" id="sn-users">

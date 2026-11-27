@@ -13,7 +13,6 @@ export const EVENT_TYPES = [
   "proposal_approve",
   "proposal_reject",
   "proposal_cancel",
-  "proposal_resubmit",
   "canconer_publish",
   "signin_success",
   "signin_failure",
@@ -50,14 +49,13 @@ export type EventMetadataMap = {
   proposal_approve: { proposal_id: number }
   proposal_reject: { proposal_id: number }
   proposal_cancel: { proposal_id: number }
-  proposal_resubmit: { proposal_id: number }
   canconer_publish: { canconer_id: number; visibility: number }
   signin_success: { provider?: string }
   signin_failure: { reason: string }
   signout: Record<string, never>
   account_update: Record<string, never>
   account_delete: Record<string, never>
-  admin_action: { action: string; target_id?: number }
+  admin_action: { action: string; target_id?: number; count?: number }
   api_error: { message: string; code?: string }
   suspicious_burst: { rpm: number; threshold: number }
 }

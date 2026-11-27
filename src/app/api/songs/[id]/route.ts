@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { songUpdateSchema } from "@/lib/schemas/song"
 import { getSongById, updateSong, deleteSong } from "@/db/queries/songs"
-import { cleanupContent } from "@/lib/importers/cleanupContent"
+import { cleanupContent } from "@/lib/songs/cleanupContent"
 import { getSessionUser, requireAuth } from "@/lib/session"
 import {
   canDeleteSong,

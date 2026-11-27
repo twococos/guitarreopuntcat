@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import type { PdfOptions } from "@/lib/schemas/canconer"
+import type { ProposalMatch } from "@/lib/schemas/proposal"
 import type { ReportItem } from "@/lib/schemas/report"
 import type { AnalysisCompact, JobStats, WorkerDeviceInfo } from "@/lib/schemas/transcriber"
 import type { SyncQuality } from "@/lib/transcriber/sync"
@@ -35,8 +36,8 @@ export const songs = sqliteTable(
     // Null = el que detecta el transcriptor (song_analyses) o el per defecte.
     rhythm: text("rhythm"),
     state: integer("state").notNull().default(0),
-    // 0 pública, 1 privada, 2 proposta pendent. Qui la pot veure: src/lib/access/songs.ts
-    // Propietari de les privades i de les propostes. Null a les públiques (són de tothom).
+    // 0 pública, 1 privada. Qui la pot veure: src/lib/access/songs.ts
+    // Propietari de les privades. Null a les públiques (són de tothom).
     ownerId: integer("owner_id").references(() => users.id, { onDelete: "set null" }),
     // Privada + original = arranjament d'una cançó pública. Si s'esborra
     // l'original, l'arranjament queda com a privada normal.
@@ -120,23 +121,45 @@ export const canconerSongs = sqliteTable("canconer_songs", {
 })
 
 // ─── Propostes de cançons ───────────────────────────────────
-export const songProposals = sqliteTable("song_proposals", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  userId: integer("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  songId: integer("song_id")
-    .notNull()
-    .references(() => songs.id, { onDelete: "cascade" }),
-  status: text("status", {
-    enum: ["pending", "approved", "rejected", "cancelled"],
-  }).default("pending"),
-  reviewerId: integer("reviewer_id").references(() => users.id),
-  notes: text("notes").default(""),
-  createdAt: text("created_at").default(sql`(datetime('now'))`),
-  reviewedAt: text("reviewed_at"),
-  resubmittedAt: text("resubmitted_at"),
-})
+// Una proposta és només la petició d'una cançó (metadades i enllaços), sense
+// contingut. Aprovar-la (admin) encua una feina `new` del transcriptor, que
+// publica la cançó quan acaba. Vegeu src/db/queries/proposals.ts.
+export const songProposals = sqliteTable(
+  "song_proposals",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    // Qui la proposa (un usuari des de l'app o un admin des de la pestanya Propostes)
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    source: text("source", { enum: ["user", "admin"] }).notNull().default("user"),
+    status: text("status", { enum: ["pending", "approved", "rejected", "cancelled"] })
+      .notNull()
+      .default("pending"),
+    title: text("title").notNull(),
+    artist: text("artist").notNull(),
+    album: text("album"),
+    year: integer("year"),
+    language: text("language"),
+    durationS: real("duration_s"), // durada a Spotify
+    spotifyId: text("spotify_id"),
+    spotifyUrl: text("spotify_url"),
+    imageUrl: text("image_url"),
+    // Vídeo que es transcriurà: el tria el servidor (match) i l'admin el pot canviar
+    youtubeUrl: text("youtube_url"),
+    // Candidats de YouTube puntuats (null = encara no s'han buscat)
+    match: text("match", { mode: "json" }).$type<ProposalMatch>(),
+    // Últim error en encuar-la (duplicada, vídeo ja transcrit…)
+    error: text("error"),
+    notes: text("notes"), // motiu del rebuig
+    reviewerId: integer("reviewer_id").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: text("reviewed_at"),
+    jobId: integer("job_id").references((): AnySQLiteColumn => transcriptionJobs.id, { onDelete: "set null" }),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    statusIdx: index("song_proposals_status_idx").on(t.status, t.id),
+    userIdx: index("song_proposals_user_idx").on(t.userId, t.status),
+  }),
+)
 
 // ─── Transcripció automàtica (worker extern, vegeu src/lib/transcriber/) ──
 // Workers autoritzats a demanar feina. Autenticació per token (només se'n desa
@@ -165,7 +188,7 @@ export const transcriptionWorkers = sqliteTable(
   }),
 )
 
-// Cua de feines. `new`: crea una proposta. `analyze`: només desa l'anàlisi
+// Cua de feines. `new`: crea i publica una cançó nova. `analyze`: només desa l'anàlisi
 // d'una cançó existent (`songId`), sense tocar-ne el content. `update`: torna a
 // fer l'anàlisi d'una cançó amb una versió més nova del transcriptor (amb les
 // dades crues de `song_analysis_raw`, si n'hi ha, només es refà el postprocés).

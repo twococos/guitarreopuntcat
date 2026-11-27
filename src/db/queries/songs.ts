@@ -254,8 +254,7 @@ export type SongKindChange =
 
 /**
  * Aplica un canvi de tipus. Pública → sense propietari ni original (i amb
- * slugs). Privada/arranjament → amb propietari. Les propostes pendents no es
- * toquen aquí: passen per la revisió de propostes.
+ * slugs). Privada/arranjament → amb propietari.
  */
 export function changeSongKind(songId: number, change: SongKindChange) {
   const slugs = change.kind === "public" ? slugsForPublishing(songId) : null
@@ -270,7 +269,7 @@ export function changeSongKind(songId: number, change: SongKindChange) {
             originalSongId: change.kind === "arrangement" ? change.originalSongId : null,
           },
     )
-    .where(and(eq(schema.songs.id, songId), ne(schema.songs.state, SONG_STATE.PENDING)))
+    .where(eq(schema.songs.id, songId))
     .run()
   return { changes: result.changes }
 }
@@ -288,8 +287,8 @@ export function changeSongOwner(songId: number, ownerId: number) {
 // ─── GET /api/me/songs ───────────────────────────────────────
 
 /**
- * Privades i arranjaments de l'usuari, amb l'original, la darrera proposta
- * rebutjada (si n'hi ha) i quants cançoners seus la contenen.
+ * Privades i arranjaments de l'usuari, amb l'original i quants cançoners seus
+ * la contenen.
  */
 export function listOwnPrivateSongs(userId: number) {
   const rows = db
@@ -325,20 +324,6 @@ export function listOwnPrivateSongs(userId: number) {
     if (o) originals.set(id, { id: o.id, title: o.title, artist: o.artist, artist_slug: o.artistSlug, song_slug: o.songSlug })
   }
 
-  // Només compta la darrera proposta de cada cançó, si és rebutjada.
-  const rejected = new Map<number, string>()
-  const propRows = db
-    .select({ songId: schema.songProposals.songId, status: schema.songProposals.status, notes: schema.songProposals.notes })
-    .from(schema.songProposals)
-    .innerJoin(schema.songs, eq(schema.songs.id, schema.songProposals.songId))
-    .where(and(eq(schema.songs.ownerId, userId), eq(schema.songs.state, SONG_STATE.PRIVATE)))
-    .orderBy(asc(schema.songProposals.id))
-    .all()
-  for (const r of propRows) {
-    if (r.status === "rejected") rejected.set(r.songId, r.notes ?? "")
-    else rejected.delete(r.songId)
-  }
-
   const counts = new Map<number, number>()
   const countRows = db
     .select({ songId: schema.canconerSongs.songId, n: count(schema.canconerSongs.id) })
@@ -357,7 +342,6 @@ export function listOwnPrivateSongs(userId: number) {
     capo: r.capo ?? 0,
     kind: r.originalSongId !== null ? ("arrangement" as const) : ("private" as const),
     original: r.originalSongId !== null ? (originals.get(r.originalSongId) ?? null) : null,
-    rejection_notes: rejected.has(r.id) ? rejected.get(r.id)! : null,
     songbook_count: counts.get(r.id) ?? 0,
     created_at: r.createdAt,
     updated_at: r.updatedAt,
@@ -808,4 +792,43 @@ export async function getArtistBySlug(slug: string) {
         album: r.album,
       })),
   }
+}
+
+// ─── Duplicats per artista + títol ──────────────────────────
+
+const normTitle = (s: string) => s.trim().toLowerCase()
+
+/**
+ * Índex de les cançons publicades per artista + títol (ignorant majúscules i
+ * espais dels extrems). Les privades no compten: són d'un usuari i no impedeixen
+ * que la cançó entri al catàleg. Per comprovar-ne moltes d'un cop (llistes).
+ */
+export function publishedSongIndex(): (artist: string, title: string) => number | null {
+  const map = new Map<string, number>()
+  const rows = db
+    .select({ id: schema.songs.id, artist: schema.songs.artist, title: schema.songs.title })
+    .from(schema.songs)
+    .where(eq(schema.songs.state, SONG_STATE.PUBLIC))
+    .all()
+  for (const r of rows) {
+    const k = normTitle(r.artist) + "\u0000" + normTitle(r.title)
+    if (!map.has(k)) map.set(k, r.id)
+  }
+  return (artist, title) => map.get(normTitle(artist) + "\u0000" + normTitle(title)) ?? null
+}
+
+/** Cançó publicada amb el mateix artista i títol, si n'hi ha. */
+export function findExistingSongByArtistTitle(artist: string, title: string): { id: number } | null {
+  const row = db
+    .select({ id: schema.songs.id })
+    .from(schema.songs)
+    .where(
+      and(
+        eq(schema.songs.state, SONG_STATE.PUBLIC),
+        sql`lower(trim(${schema.songs.artist})) = ${normTitle(artist)}`,
+        sql`lower(trim(${schema.songs.title})) = ${normTitle(title)}`,
+      ),
+    )
+    .get()
+  return row ?? null
 }

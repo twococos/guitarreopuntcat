@@ -17,7 +17,7 @@ interface SongRow {
   song_slug: string | null
   key: string
   state: number
-  kind: "public" | "private" | "arrangement" | "proposal"
+  kind: "public" | "private" | "arrangement"
   owner: { id: number; name: string; avatar_url: string | null } | null
   original: { id: number; title: string; artist: string } | null
   analysis: { current: boolean; quality: SyncQuality | null; app_version: string | null; outdated: boolean } | null
@@ -124,9 +124,6 @@ export function SongsTab({ focusId = null }: { focusId?: number | null }) {
       void patch(s.id, { kind: "private" }, tt.toastTipusCanviat)
     } else if (next === "arrangement") {
       setOriginalFor(s)
-    } else if (next === "proposal") {
-      if (!confirm(tt.confirmFerProposta(s.title))) return
-      void patch(s.id, { kind: "proposal" }, tt.toastMogudaAPropostes)
     }
   }
 
@@ -155,14 +152,14 @@ export function SongsTab({ focusId = null }: { focusId?: number | null }) {
   }
 
   const kindLabel = (k: SongRow["kind"]) =>
-    k === "public" ? tt.estatPublica : k === "arrangement" ? tt.estatArranjament : k === "private" ? tt.estatPrivada : tt.estatProposta
+    k === "public" ? tt.estatPublica : k === "arrangement" ? tt.estatArranjament : tt.estatPrivada
 
-  const kindOptions = (["public", "private", "arrangement", "proposal"] as const).map((k) => ({
+  const kindOptions = (["public", "private", "arrangement"] as const).map((k) => ({
     value: k,
     label: kindLabel(k),
     badgeClass: `badge badge-kind-${k}`,
     hint:
-      k === "public" ? tt.hintPublica : k === "private" ? tt.hintPrivada : k === "arrangement" ? tt.hintArranjament : tt.hintProposta,
+      k === "public" ? tt.hintPublica : k === "private" ? tt.hintPrivada : tt.hintArranjament,
   }))
 
   return (

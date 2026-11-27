@@ -29,8 +29,6 @@ export interface SongMetadata {
 interface SongHeaderProps {
   value: SongMetadata
   onChange: (next: SongMetadata) => void
-  /** Els links són obligatoris (per proposar) i es marquen amb `*`. */
-  linksRequired: boolean
 }
 
 // Quin camp inline-editable és en mode edició.
@@ -42,7 +40,7 @@ interface KeyPickerPos {
   y: number
 }
 
-export function SongHeader({ value, onChange, linksRequired }: SongHeaderProps): ReactNode {
+export function SongHeader({ value, onChange }: SongHeaderProps): ReactNode {
   const t = getT()
   // Camp en edició inline
   const [editing, setEditing] = useState<EditingField>(null)
@@ -145,10 +143,6 @@ export function SongHeader({ value, onChange, linksRequired }: SongHeaderProps):
   const spTrimmed = value.spotifyUrl.trim()
   const ytInvalid = ytTrimmed !== "" && !YOUTUBE_URL_REGEX.test(ytTrimmed)
   const spInvalid = spTrimmed !== "" && !SPOTIFY_URL_REGEX.test(spTrimmed)
-
-  const required = linksRequired
-  const ytLabel = required ? "YouTube *" : "YouTube"
-  const spLabel = required ? "Spotify *" : "Spotify"
 
   return (
     <div className="song-header-edit">
@@ -303,7 +297,7 @@ export function SongHeader({ value, onChange, linksRequired }: SongHeaderProps):
       {/* Fila de links streaming (YouTube + Spotify) */}
       <div className="song-links-row">
         <label className="more-options-field more-options-field--inline more-options-field--grow">
-          <span className="more-options-label">{ytLabel}</span>
+          <span className="more-options-label">YouTube</span>
           <input
             type="url"
             value={value.youtubeUrl}
@@ -317,7 +311,7 @@ export function SongHeader({ value, onChange, linksRequired }: SongHeaderProps):
         </label>
 
         <label className="more-options-field more-options-field--inline more-options-field--grow">
-          <span className="more-options-label">{spLabel}</span>
+          <span className="more-options-label">Spotify</span>
           <input
             type="url"
             value={value.spotifyUrl}

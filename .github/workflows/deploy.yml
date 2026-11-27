@@ -53,7 +53,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Cache entre builds: sense això cada push recompila
-          # better-sqlite3 i reinstal·la Chromium des de zero.
+          # Cache entre builds: sense això cada push recompila better-sqlite3.
           cache-from: type=gha
           cache-to: type=gha,mode=max

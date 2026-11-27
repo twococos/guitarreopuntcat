@@ -96,8 +96,7 @@ export function canViewSong(song: SongAccessRow, viewer: Viewer, ctx?: SongbookC
 
 /**
  * Editar el contingut directament (PUT /api/songs/[id]): l'admin qualsevol,
- * el propietari només les privades. Les propostes pendents s'editen pel
- * flux de proposta (PUT /api/proposals/[id]).
+ * el propietari només les privades.
  */
 export function canEditSong(song: SongAccessRow, viewer: Viewer): boolean {
   if (!viewer) return false

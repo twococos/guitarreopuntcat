@@ -1,504 +1,381 @@
-import { and, eq, ne, sql } from "drizzle-orm"
+import "server-only"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { db, schema } from "@/db/client"
-import type { ProposalInput } from "@/lib/schemas/proposal"
-import { cleanupContent } from "@/lib/importers/cleanupContent"
-import { slugsForPublishing } from "./songs"
-import { SONG_STATE } from "@/lib/songKind"
+import type { SongProposal } from "@/db/schema"
+import type { NewProposal, ProposalMatch } from "@/lib/schemas/proposal"
+import { songHref } from "@/lib/songKind"
+import { youtubeVideoId } from "@/lib/youtube"
+import { publishedSongIndex } from "./songs"
+import { enqueueJobs, findActiveJobByArtistTitle, findJobForVideo } from "./transcriptions"
 
-// ─── GET /api/proposals ──────────────────────────────────────
+/**
+ * Propostes de cançons (taula `song_proposals`): la petició d'una cançó, només
+ * amb metadades i enllaços. Les fan els usuaris des de l'app (triant-la de
+ * Spotify) o l'admin des de la pestanya Propostes. L'admin en revisa el vídeo i
+ * les aprova: aprovar-ne una encua una feina `new` del transcriptor, que publica
+ * la cançó quan acaba (`completeJob`).
+ */
 
-export async function listProposals(isAdmin: boolean, userId: number) {
-  // We use a raw sql query to alias the two user joins clearly.
-  // proposer = p_user, reviewer = r_user (LEFT JOIN)
-  const proposer = db
+/** Màxim de propostes pendents per usuari (les dels admins no tenen límit). */
+export const MAX_PENDING_PER_USER = 20
+
+const norm = (s: string) => s.trim().toLowerCase()
+
+// ─── Crear ──────────────────────────────────────────────────
+
+export type CreateOutcome =
+  | { status: "created"; id: number }
+  | { status: "exists"; song_id: number }
+  | { status: "pending"; id: number }
+  | { status: "queued"; job_id: number }
+
+/**
+ * Crea propostes noves. Cap es duplica: si la cançó ja és publicada, ja hi ha
+ * una proposta pendent igual (mateix Spotify, o mateix artista i títol) o ja és
+ * a la cua del transcriptor, es retorna el motiu en comptes de crear-la.
+ */
+export function createProposals(rows: NewProposal[], userId: number, source: "user" | "admin"): CreateOutcome[] {
+  const published = publishedSongIndex()
+  const pending = db
     .select({
       id: schema.songProposals.id,
-      userId: schema.songProposals.userId,
-      songId: schema.songProposals.songId,
-      status: schema.songProposals.status,
-      reviewerId: schema.songProposals.reviewerId,
-      notes: schema.songProposals.notes,
-      createdAt: schema.songProposals.createdAt,
-      reviewedAt: schema.songProposals.reviewedAt,
-      resubmittedAt: schema.songProposals.resubmittedAt,
-      songTitle: schema.songs.title,
-      songArtist: schema.songs.artist,
-      songAlbum: schema.songs.album,
-      songYear: schema.songs.year,
-      proposerName: schema.users.name,
-      proposerAvatar: schema.users.avatarUrl,
+      title: schema.songProposals.title,
+      artist: schema.songProposals.artist,
+      spotifyId: schema.songProposals.spotifyId,
+      youtubeUrl: schema.songProposals.youtubeUrl,
     })
     .from(schema.songProposals)
-    .innerJoin(schema.songs, eq(schema.songs.id, schema.songProposals.songId))
-    .innerJoin(schema.users, eq(schema.users.id, schema.songProposals.userId))
+    .where(eq(schema.songProposals.status, "pending"))
+    .all()
 
-  // We need reviewer name via a subquery / raw sql approach because Drizzle
-  // doesn't support aliased self-joins cleanly with the typed API.
-  // We'll fetch reviewer names separately.
-  // Per a no-admins: exclou propostes cancel·lades (l'usuari les ha descartat).
-  const whereClause = isAdmin
-    ? undefined
-    : and(
-        eq(schema.songProposals.userId, userId),
-        ne(schema.songProposals.status, "cancelled"),
-      )
+  return rows.map((p): CreateOutcome => {
+    const songId = published(p.artist, p.title)
+    if (songId !== null) return { status: "exists", song_id: songId }
 
-  const rows = whereClause
-    ? await proposer.where(whereClause).orderBy(sql`${schema.songProposals.createdAt} DESC`)
-    : await proposer.orderBy(sql`${schema.songProposals.createdAt} DESC`)
+    const videoId = p.youtube_url ? youtubeVideoId(p.youtube_url) : null
+    const same = pending.find(
+      (q) =>
+        (p.spotify_id && q.spotifyId === p.spotify_id) ||
+        (videoId && q.youtubeUrl && youtubeVideoId(q.youtubeUrl) === videoId) ||
+        (norm(q.artist) === norm(p.artist) && norm(q.title) === norm(p.title)),
+    )
+    if (same) return { status: "pending", id: same.id }
 
-  // Fetch reviewer names for all unique reviewerIds
-  const reviewerIds = [...new Set(rows.map((r) => r.reviewerId).filter((v): v is number => v !== null))]
-  const reviewerMap: Record<number, string> = {}
+    const job = findActiveJobByArtistTitle(p.artist, p.title) ?? (videoId ? findJobForVideo(videoId) : null)
+    if (job) return { status: "queued", job_id: job.id }
 
-  for (const rid of reviewerIds) {
-    const [reviewer] = await db
-      .select({ name: schema.users.name })
-      .from(schema.users)
-      .where(eq(schema.users.id, rid))
-      .limit(1)
-    if (reviewer) reviewerMap[rid] = reviewer.name
-  }
-
-  return rows.map((r) => ({
-    id: r.id,
-    user_id: r.userId,
-    song_id: r.songId,
-    status: r.status,
-    reviewer_id: r.reviewerId,
-    notes: r.notes,
-    created_at: r.createdAt,
-    reviewed_at: r.reviewedAt,
-    resubmitted_at: r.resubmittedAt,
-    song_title: r.songTitle,
-    song_artist: r.songArtist,
-    song_album: r.songAlbum,
-    song_year: r.songYear,
-    proposer_name: r.proposerName,
-    proposer_avatar: r.proposerAvatar,
-    reviewer_name: r.reviewerId ? (reviewerMap[r.reviewerId] ?? null) : null,
-  }))
-}
-
-// ─── POST /api/proposals ─────────────────────────────────────
-
-// Les propostes es creen sense slug: el reben en aprovar-se (slugsForPublishing).
-export async function createProposal(userId: number, data: ProposalInput) {
-  let songId!: number
-  let proposalId!: number
-
-  db.transaction((tx) => {
-    const songResult = tx
-      .insert(schema.songs)
+    const r = db
+      .insert(schema.songProposals)
       .values({
-        title: data.title,
-        artist: data.artist,
-        key: data.key,
-        capo: data.capo,
-        content: data.content,
-        language: data.language,
-        tags: data.tags,
-        album: data.album ?? null,
-        year: data.year ?? null,
-        youtubeUrl: data.youtubeUrl,
-        spotifyUrl: data.spotifyUrl,
-        state: SONG_STATE.PENDING,
-        ownerId: userId,
+        userId,
+        source,
+        title: p.title,
+        artist: p.artist,
+        album: p.album ?? null,
+        year: p.year ?? null,
+        language: p.language ?? null,
+        durationS: p.duration_s ?? null,
+        spotifyId: p.spotify_id ?? null,
+        spotifyUrl: p.spotify_url ?? null,
+        imageUrl: p.image_url ?? null,
+        youtubeUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : null,
       })
       .run()
-
-    songId = Number(songResult.lastInsertRowid)
-
-    const proposalResult = tx
-      .insert(schema.songProposals)
-      .values({ userId, songId })
-      .run()
-
-    proposalId = Number(proposalResult.lastInsertRowid)
+    const id = Number(r.lastInsertRowid)
+    // Perquè les comprovacions de les files següents la tinguin en compte
+    pending.push({ id, title: p.title, artist: p.artist, spotifyId: p.spotify_id ?? null, youtubeUrl: p.youtube_url ?? null })
+    return { status: "created", id }
   })
-
-  return { songId, proposalId }
 }
 
-// ─── Bulk import (admin: /app/admin/import) ──────────────────
-// Variant de createProposal sense schema Zod estricte: accepta YouTube/Spotify
-// buits (null) i el revisor els podrà afegir manualment. Mateix flux
-// d'inserció (sense slugs fins que s'aprova).
-
-export interface BulkProposalInput {
-  title: string
-  artist: string
-  key: string
-  capo: number
-  content: string
-  language: string
-  tags: string
-  album: string | null
-  year: number | null
-  youtubeUrl: string | null
-  spotifyUrl: string | null
-}
-
-export function createBulkProposal(
-  userId: number,
-  data: BulkProposalInput,
-): { songId: number; proposalId: number } {
-  let songId!: number
-  let proposalId!: number
-
-  db.transaction((tx) => {
-    const songResult = tx
-      .insert(schema.songs)
-      .values({
-        title: data.title,
-        artist: data.artist,
-        key: data.key,
-        capo: data.capo,
-        content: data.content,
-        language: data.language,
-        tags: data.tags,
-        album: data.album,
-        year: data.year,
-        youtubeUrl: data.youtubeUrl,
-        spotifyUrl: data.spotifyUrl,
-        state: SONG_STATE.PENDING,
-        ownerId: userId,
-      })
-      .run()
-
-    songId = Number(songResult.lastInsertRowid)
-
-    const proposalResult = tx
-      .insert(schema.songProposals)
-      .values({ userId, songId })
-      .run()
-
-    proposalId = Number(proposalResult.lastInsertRowid)
-  })
-
-  return { songId, proposalId }
-}
-
-/**
- * Comprova si ja existeix una cançó pública o pendent amb el mateix
- * artista+títol (ignorant majúscules/espais). Útil per a la importació
- * massiva: si en trobem una, saltem la fila i la marquem com a duplicat.
- * Les privades (incloses les propostes rebutjades) no compten: són d'un
- * usuari i no impedeixen que la cançó entri al catàleg.
- */
-export function findExistingSongByArtistTitle(
-  artist: string,
-  title: string,
-): { id: number; state: number } | null {
-  const norm = (s: string) => s.trim().toLowerCase()
-  const a = norm(artist)
-  const t = norm(title)
+export function countPendingByUser(userId: number): number {
   const row = db
-    .select({ id: schema.songs.id, artist: schema.songs.artist, title: schema.songs.title, state: schema.songs.state })
-    .from(schema.songs)
-    .all()
-    .find((r) => norm(r.artist) === a && norm(r.title) === t && r.state !== SONG_STATE.PRIVATE)
-  return row ? { id: row.id, state: row.state } : null
-}
-
-// ─── PATCH /api/proposals/[id] ───────────────────────────────
-
-export async function reviewProposal(
-  proposalId: number,
-  reviewerId: number,
-  status: "approved" | "rejected",
-  notes: string,
-  songUpdate?: ProposalInput,
-) {
-  const [proposal] = await db
-    .select()
+    .select({ n: sql<number>`count(*)` })
     .from(schema.songProposals)
-    .where(eq(schema.songProposals.id, proposalId))
-    .limit(1)
-
-  if (!proposal) return { error: "Proposta no trobada", status: 404 }
-  if (proposal.status !== "pending") return { error: "La proposta ja ha estat revisada", status: 400 }
-
-  // En publicar-se, la cançó deixa de tenir propietari i rep els slugs.
-  const published = {
-    state: SONG_STATE.PUBLIC,
-    ownerId: null,
-    originalSongId: null,
-    ...(status === "approved" ? (slugsForPublishing(proposal.songId) ?? {}) : {}),
-  }
-
-  db.transaction((tx) => {
-    tx
-      .update(schema.songProposals)
-      .set({
-        status,
-        reviewerId,
-        notes,
-        reviewedAt: new Date().toISOString().replace("T", " ").slice(0, 19),
-      })
-      .where(eq(schema.songProposals.id, proposalId))
-      .run()
-
-    if (status === "approved") {
-      if (songUpdate) {
-        tx
-          .update(schema.songs)
-          .set({
-            title: songUpdate.title,
-            artist: songUpdate.artist,
-            key: songUpdate.key,
-            capo: songUpdate.capo,
-            content: cleanupContent(songUpdate.content),
-            language: songUpdate.language,
-            tags: songUpdate.tags,
-            album: songUpdate.album ?? null,
-            year: songUpdate.year ?? null,
-            youtubeUrl: songUpdate.youtubeUrl,
-            spotifyUrl: songUpdate.spotifyUrl,
-            ...published,
-            updatedAt: sql`(datetime('now'))`,
-          })
-          .where(eq(schema.songs.id, proposal.songId))
-          .run()
-      } else {
-        tx
-          .update(schema.songs)
-          .set({ ...published, updatedAt: sql`(datetime('now'))` })
-          .where(eq(schema.songs.id, proposal.songId))
-          .run()
-      }
-    } else {
-      // Rebutjada: la cançó queda com a privada del propietari, que la pot
-      // modificar i tornar a proposar.
-      tx
-        .update(schema.songs)
-        .set({ state: SONG_STATE.PRIVATE, updatedAt: sql`(datetime('now'))` })
-        .where(eq(schema.songs.id, proposal.songId))
-        .run()
-    }
-  })
-
-  return { ok: true }
-}
-
-// ─── POST /api/proposals/[id]/cancel ─────────────────────────
-// L'usuari propietari retira la seva proposta. La cançó queda com a privada
-// seva i la proposta passa a status="cancelled" (visible a l'admin per
-// traçabilitat, però no a la llista de l'usuari).
-
-export async function cancelProposal(proposalId: number, userId: number) {
-  const [proposal] = await db
-    .select()
-    .from(schema.songProposals)
-    .where(eq(schema.songProposals.id, proposalId))
-    .limit(1)
-
-  if (!proposal) return { error: "Proposta no trobada", status: 404 as const }
-  if (proposal.userId !== userId) return { error: "No autoritzat", status: 403 as const }
-  if (proposal.status !== "pending" && proposal.status !== "rejected") {
-    return { error: "Aquesta proposta no es pot cancel·lar", status: 400 as const }
-  }
-
-  db.transaction((tx) => {
-    tx
-      .update(schema.songProposals)
-      .set({ status: "cancelled" })
-      .where(eq(schema.songProposals.id, proposalId))
-      .run()
-
-    tx
-      .update(schema.songs)
-      .set({ state: SONG_STATE.PRIVATE, updatedAt: sql`(datetime('now'))` })
-      .where(eq(schema.songs.id, proposal.songId))
-      .run()
-  })
-
-  return { ok: true as const }
-}
-
-// ─── PUT /api/proposals/[id] ─────────────────────────────────
-// L'usuari propietari modifica la seva proposta (pending o rejected) i la
-// torna a enviar. La cançó s'actualitza i la proposta torna a status="pending".
-// Si la proposta venia de "rejected", omplim resubmittedAt perquè els admins
-// la puguin marcar visualment com a re-enviada.
-
-export async function resubmitProposal(
-  proposalId: number,
-  userId: number,
-  data: ProposalInput,
-) {
-  const [proposal] = await db
-    .select()
-    .from(schema.songProposals)
-    .where(eq(schema.songProposals.id, proposalId))
-    .limit(1)
-
-  if (!proposal) return { error: "Proposta no trobada", status: 404 as const }
-  if (proposal.userId !== userId) return { error: "No autoritzat", status: 403 as const }
-  if (proposal.status !== "pending" && proposal.status !== "rejected") {
-    return { error: "Aquesta proposta no es pot modificar", status: 400 as const }
-  }
-
-  const wasRejected = proposal.status === "rejected"
-  const now = new Date().toISOString().replace("T", " ").slice(0, 19)
-
-  db.transaction((tx) => {
-    tx
-      .update(schema.songs)
-      .set({
-        title: data.title,
-        artist: data.artist,
-        key: data.key,
-        capo: data.capo,
-        content: cleanupContent(data.content),
-        language: data.language,
-        tags: data.tags,
-        album: data.album ?? null,
-        year: data.year ?? null,
-        youtubeUrl: data.youtubeUrl,
-        spotifyUrl: data.spotifyUrl,
-        state: SONG_STATE.PENDING,
-        updatedAt: sql`(datetime('now'))`,
-      })
-      .where(eq(schema.songs.id, proposal.songId))
-      .run()
-
-    tx
-      .update(schema.songProposals)
-      .set({
-        status: "pending",
-        // Si venia de rebutjada, marquem-la com a re-enviada (badge admin).
-        // Si venia de pendent (l'usuari només l'ha retocada), preservem
-        // qualsevol resubmittedAt previ.
-        ...(wasRejected ? { resubmittedAt: now } : {}),
-      })
-      .where(eq(schema.songProposals.id, proposalId))
-      .run()
-  })
-
-  return { ok: true as const }
-}
-
-// ─── POST /api/songs/[id]/propose ────────────────────────────
-// L'usuari proposa com a pública una privada seva (no un arranjament). Si
-// la darrera proposta d'aquesta cançó va ser rebutjada o retirada, la
-// reaprofita i la marca com a re-enviada; si no, en crea una de nova.
-
-export function proposeOwnSong(songId: number, userId: number, data: ProposalInput) {
-  const song = db
-    .select({ state: schema.songs.state, ownerId: schema.songs.ownerId, originalSongId: schema.songs.originalSongId })
-    .from(schema.songs)
-    .where(eq(schema.songs.id, songId))
+    .where(and(eq(schema.songProposals.userId, userId), eq(schema.songProposals.status, "pending")))
     .get()
-
-  if (!song || song.ownerId !== userId) return { error: "Cançó no trobada", status: 404 as const }
-  if (song.state !== SONG_STATE.PRIVATE) {
-    return { error: "Només es poden proposar cançons privades", status: 400 as const }
-  }
-  if (song.originalSongId !== null) {
-    return { error: "Un arranjament no es pot proposar com a cançó pública", status: 400 as const }
-  }
-
-  const [last] = db
-    .select({ id: schema.songProposals.id, status: schema.songProposals.status })
-    .from(schema.songProposals)
-    .where(eq(schema.songProposals.songId, songId))
-    .orderBy(sql`${schema.songProposals.id} DESC`)
-    .limit(1)
-    .all()
-
-  const now = new Date().toISOString().replace("T", " ").slice(0, 19)
-  let proposalId!: number
-
-  db.transaction((tx) => {
-    tx
-      .update(schema.songs)
-      .set({
-        title: data.title,
-        artist: data.artist,
-        key: data.key,
-        capo: data.capo,
-        content: cleanupContent(data.content),
-        language: data.language,
-        tags: data.tags,
-        album: data.album ?? null,
-        year: data.year ?? null,
-        youtubeUrl: data.youtubeUrl,
-        spotifyUrl: data.spotifyUrl,
-        state: SONG_STATE.PENDING,
-        updatedAt: sql`(datetime('now'))`,
-      })
-      .where(eq(schema.songs.id, songId))
-      .run()
-
-    if (last && (last.status === "rejected" || last.status === "cancelled")) {
-      tx
-        .update(schema.songProposals)
-        .set({ status: "pending", resubmittedAt: now, reviewerId: null, reviewedAt: null })
-        .where(eq(schema.songProposals.id, last.id))
-        .run()
-      proposalId = last.id
-    } else {
-      const r = tx.insert(schema.songProposals).values({ userId, songId }).run()
-      proposalId = Number(r.lastInsertRowid)
-    }
-  })
-
-  return { ok: true as const, proposalId }
+  return row?.n ?? 0
 }
 
-
-/**
- * Admin: torna una cançó (pública, privada o arranjament) a la cua de
- * propostes, a nom del seu propietari (o de l'admin si no en té). Perd
- * l'original, com qualsevol proposta. Reaprofita la darrera proposta tancada
- * de la cançó si n'hi ha.
- */
-export function moveSongToProposals(songId: number, fallbackOwnerId: number) {
-  const song = db
-    .select({ state: schema.songs.state, ownerId: schema.songs.ownerId })
-    .from(schema.songs)
-    .where(eq(schema.songs.id, songId))
-    .get()
-  if (!song) return { error: "Cançó no trobada", status: 404 as const }
-  if (song.state === SONG_STATE.PENDING) return { error: "Ja és una proposta", status: 400 as const }
-
-  const ownerId = song.ownerId ?? fallbackOwnerId
-  const [last] = db
-    .select({ id: schema.songProposals.id })
-    .from(schema.songProposals)
-    .where(eq(schema.songProposals.songId, songId))
-    .orderBy(sql`${schema.songProposals.id} DESC`)
-    .limit(1)
-    .all()
-  const now = new Date().toISOString().replace("T", " ").slice(0, 19)
-  let proposalId!: number
-
-  db.transaction((tx) => {
-    tx
-      .update(schema.songs)
-      .set({ state: SONG_STATE.PENDING, ownerId, originalSongId: null })
-      .where(eq(schema.songs.id, songId))
-      .run()
-    if (last) {
-      tx
-        .update(schema.songProposals)
-        .set({ status: "pending", userId: ownerId, resubmittedAt: now, reviewerId: null, reviewedAt: null })
-        .where(eq(schema.songProposals.id, last.id))
-        .run()
-      proposalId = last.id
-    } else {
-      proposalId = Number(tx.insert(schema.songProposals).values({ userId: ownerId, songId }).run().lastInsertRowid)
-    }
-  })
-  return { ok: true as const, proposalId }
-}
-
-export async function getPendingCount() {
-  const [row] = await db
-    .select({ count: sql<number>`COUNT(*)`.as("count") })
+export function getPendingCount(): number {
+  const row = db
+    .select({ n: sql<number>`count(*)` })
     .from(schema.songProposals)
     .where(eq(schema.songProposals.status, "pending"))
+    .get()
+  return row?.n ?? 0
+}
 
-  return { count: row?.count ?? 0 }
+export function getProposal(id: number): SongProposal | null {
+  return db.select().from(schema.songProposals).where(eq(schema.songProposals.id, id)).get() ?? null
+}
+
+// ─── Llistes ────────────────────────────────────────────────
+
+type ProposalStatus = SongProposal["status"]
+
+const listCols = {
+  p: schema.songProposals,
+  proposerName: schema.users.name,
+  proposerAvatar: schema.users.avatarUrl,
+  jobStatus: schema.transcriptionJobs.status,
+  jobError: schema.transcriptionJobs.error,
+  resultSongId: schema.transcriptionJobs.resultSongId,
+  songState: schema.songs.state,
+  artistSlug: schema.songs.artistSlug,
+  songSlug: schema.songs.songSlug,
+}
+
+function baseQuery() {
+  return db
+    .select(listCols)
+    .from(schema.songProposals)
+    .leftJoin(schema.users, eq(schema.users.id, schema.songProposals.userId))
+    .leftJoin(schema.transcriptionJobs, eq(schema.transcriptionJobs.id, schema.songProposals.jobId))
+    .leftJoin(schema.songs, eq(schema.songs.id, schema.transcriptionJobs.resultSongId))
+}
+
+type ListRow = Awaited<ReturnType<ReturnType<typeof baseQuery>["all"]>>[number]
+
+function mapRow(r: ListRow) {
+  const p = r.p
+  return {
+    id: p.id,
+    status: p.status,
+    source: p.source,
+    title: p.title,
+    artist: p.artist,
+    album: p.album,
+    year: p.year,
+    language: p.language,
+    duration_s: p.durationS,
+    spotify_id: p.spotifyId,
+    spotify_url: p.spotifyUrl,
+    image_url: p.imageUrl,
+    youtube_url: p.youtubeUrl,
+    notes: p.notes,
+    error: p.error,
+    created_at: p.createdAt,
+    reviewed_at: p.reviewedAt,
+    proposer_name: r.proposerName,
+    proposer_avatar: r.proposerAvatar,
+    job:
+      p.jobId !== null && r.jobStatus !== null
+        ? {
+            id: p.jobId,
+            status: r.jobStatus,
+            error: r.jobError,
+            song_href:
+              r.resultSongId !== null && r.songState !== null
+                ? songHref({ id: r.resultSongId, state: r.songState, artist_slug: r.artistSlug, song_slug: r.songSlug })
+                : null,
+          }
+        : null,
+  }
+}
+
+/** Propostes d'un usuari (les retirades no hi surten). */
+export function listOwnProposals(userId: number) {
+  return baseQuery()
+    .where(and(eq(schema.songProposals.userId, userId), sql`${schema.songProposals.status} != 'cancelled'`))
+    .orderBy(desc(schema.songProposals.id))
+    .all()
+    .map(mapRow)
+}
+
+/**
+ * Propostes per a l'admin. Les pendents porten també els candidats de YouTube i
+ * si la cançó ja existeix o ja és a la cua (es calcula ara: pot haver canviat
+ * des que es va proposar).
+ */
+export function listProposalsForAdmin(status: ProposalStatus | "all", limit = 500) {
+  const rows = baseQuery()
+    .where(status === "all" ? undefined : eq(schema.songProposals.status, status))
+    .orderBy(status === "pending" ? schema.songProposals.id : desc(schema.songProposals.id))
+    .limit(limit)
+    .all()
+
+  const pendingRows = rows.filter((r) => r.p.status === "pending")
+  const published = pendingRows.length > 0 ? publishedSongIndex() : null
+  return rows.map((r) => {
+    const base = mapRow(r)
+    if (r.p.status !== "pending" || !published) return { ...base, match: null, checks: null }
+    const match = r.p.match
+    // Feines que ja hi ha per a cada vídeo (el triat i els candidats)
+    const videoIds = new Set<string>()
+    const chosen = r.p.youtubeUrl ? youtubeVideoId(r.p.youtubeUrl) : null
+    if (chosen) videoIds.add(chosen)
+    for (const c of match?.candidates ?? []) videoIds.add(c.video_id)
+    const existingJobs: Record<string, { id: number; status: string }> = {}
+    for (const v of videoIds) {
+      const job = findJobForVideo(v)
+      if (job) existingJobs[v] = { id: job.id, status: job.status }
+    }
+    return {
+      ...base,
+      match,
+      checks: {
+        duplicate_song_id: published(r.p.artist, r.p.title),
+        queued_job: findActiveJobByArtistTitle(r.p.artist, r.p.title),
+        existing_jobs: existingJobs,
+      },
+    }
+  })
+}
+
+// ─── Canvis ─────────────────────────────────────────────────
+
+/** Desa els candidats de YouTube; si encara no n'hi ha cap de triat, tria el millor. */
+export function setProposalMatch(id: number, match: ProposalMatch, meta: { album?: string | null; year?: number | null; image_url?: string | null } = {}) {
+  const current = getProposal(id)
+  if (!current) return
+  const best = match.candidates[0]?.video_id
+  db.update(schema.songProposals)
+    .set({
+      match,
+      youtubeUrl: current.youtubeUrl ?? (best ? `https://www.youtube.com/watch?v=${best}` : null),
+      album: current.album ?? meta.album ?? null,
+      year: current.year ?? meta.year ?? null,
+      imageUrl: current.imageUrl ?? meta.image_url ?? null,
+    })
+    .where(eq(schema.songProposals.id, id))
+    .run()
+}
+
+export function setProposalVideo(id: number, youtubeUrl: string): boolean {
+  const videoId = youtubeVideoId(youtubeUrl)
+  if (!videoId) return false
+  const r = db
+    .update(schema.songProposals)
+    .set({ youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`, error: null })
+    .where(and(eq(schema.songProposals.id, id), eq(schema.songProposals.status, "pending")))
+    .run()
+  return r.changes > 0
+}
+
+export function rejectProposals(ids: number[], reviewerId: number, notes: string | null): number {
+  if (ids.length === 0) return 0
+  const r = db
+    .update(schema.songProposals)
+    .set({ status: "rejected", notes: notes || null, reviewerId, reviewedAt: sql`(datetime('now'))` })
+    .where(and(inArray(schema.songProposals.id, ids), eq(schema.songProposals.status, "pending")))
+    .run()
+  return r.changes
+}
+
+/**
+ * Admin: treu propostes pendents de la llista. Les que ha afegit un admin
+ * s'esborren; les dels usuaris es rebutgen (sense motiu), perquè ho vegin.
+ */
+export function discardProposals(ids: number[], reviewerId: number): number {
+  if (ids.length === 0) return 0
+  return db.transaction((tx) => {
+    const deleted = tx
+      .delete(schema.songProposals)
+      .where(
+        and(
+          inArray(schema.songProposals.id, ids),
+          eq(schema.songProposals.status, "pending"),
+          eq(schema.songProposals.source, "admin"),
+        ),
+      )
+      .run().changes
+    const rejected = tx
+      .update(schema.songProposals)
+      .set({ status: "rejected", reviewerId, reviewedAt: sql`(datetime('now'))` })
+      .where(and(inArray(schema.songProposals.id, ids), eq(schema.songProposals.status, "pending")))
+      .run().changes
+    return deleted + rejected
+  })
+}
+
+/** L'usuari retira una proposta seva encara pendent. */
+export function cancelProposal(id: number, userId: number): boolean {
+  const r = db
+    .update(schema.songProposals)
+    .set({ status: "cancelled" })
+    .where(
+      and(
+        eq(schema.songProposals.id, id),
+        eq(schema.songProposals.userId, userId),
+        eq(schema.songProposals.status, "pending"),
+      ),
+    )
+    .run()
+  return r.changes > 0
+}
+
+export type ApproveOutcome = { id: number; status: "queued"; job_id: number } | { id: number; status: "error"; error: string }
+
+/**
+ * Aprova propostes: encua una feina `new` del transcriptor per a cadascuna (amb
+ * el vídeo triat i les metadades). Les que no es poden encuar (ja existeix, el
+ * vídeo ja té feina…) continuen pendents i en guarden l'error.
+ */
+export function approveProposals(
+  ids: number[],
+  opts: { language: string | null; priority: boolean },
+  reviewerId: number,
+): ApproveOutcome[] {
+  const rows = db
+    .select()
+    .from(schema.songProposals)
+    .where(and(inArray(schema.songProposals.id, ids), eq(schema.songProposals.status, "pending")))
+    .all()
+  const byId = new Map(rows.map((r) => [r.id, r]))
+
+  return ids.map((id): ApproveOutcome => {
+    const p = byId.get(id)
+    if (!p) return { id, status: "error", error: "La proposta ja no és pendent" }
+    if (!p.youtubeUrl) {
+      db.update(schema.songProposals).set({ error: "Falta el vídeo" }).where(eq(schema.songProposals.id, id)).run()
+      return { id, status: "error", error: "Falta el vídeo" }
+    }
+    const [outcome] = enqueueJobs(
+      [
+        {
+          mode: "new",
+          source_url: p.youtubeUrl,
+          title: p.title,
+          artist: p.artist,
+          ...(p.spotifyUrl ? { spotify_url: p.spotifyUrl } : {}),
+          ...(p.album ? { album: p.album } : {}),
+          ...(p.year ? { year: p.year } : {}),
+          ...(p.durationS ? { duration_s: p.durationS } : {}),
+          ...((opts.language ?? p.language) ? { language: (opts.language ?? p.language)! } : {}),
+        },
+      ],
+      opts.priority ? 1 : 0,
+      reviewerId,
+    )
+    if (outcome.status === "queued") {
+      db.update(schema.songProposals)
+        .set({
+          status: "approved",
+          jobId: outcome.id,
+          error: null,
+          reviewerId,
+          reviewedAt: sql`(datetime('now'))`,
+        })
+        .where(eq(schema.songProposals.id, id))
+        .run()
+      return { id, status: "queued", job_id: outcome.id }
+    }
+    const error = outcome.error
+    db.update(schema.songProposals).set({ error }).where(eq(schema.songProposals.id, id)).run()
+    return { id, status: "error", error }
+  })
+}
+
+/** Comptadors per a la pàgina del compte. */
+export function proposalCountsForUser(userId: number): { total: number; pending: number } {
+  const row = db
+    .select({
+      total: sql<number>`count(*)`,
+      pending: sql<number>`sum(case when ${schema.songProposals.status} = 'pending' then 1 else 0 end)`,
+    })
+    .from(schema.songProposals)
+    .where(and(eq(schema.songProposals.userId, userId), sql`${schema.songProposals.status} != 'cancelled'`))
+    .get()
+  return { total: row?.total ?? 0, pending: row?.pending ?? 0 }
 }

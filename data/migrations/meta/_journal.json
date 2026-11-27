@@ -92,6 +92,20 @@
       "when": 1795778348293,
       "tag": "0012_analysis_traces",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795787801040,
+      "tag": "0013_drop_old_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795787803356,
+      "tag": "0014_proposals_metadata",
+      "breakpoints": true
     }
   ]
 }

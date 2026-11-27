@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * /songs/private/[id] — visor d'una cançó privada, arranjament o proposta.
+ * /songs/private/[id] — visor d'una cançó privada o d'un arranjament.
  * Només la veu el propietari (i els admins); per a la resta, 404. Mateix visor
  * que les públiques. Les privades no tenen slug: el reben en publicar-se.
  */

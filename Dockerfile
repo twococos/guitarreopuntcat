@@ -1,9 +1,7 @@
 # ─────────────────────────────────────────────────────────────────
 # Imatge de producció d'El Cançoner.
 #
-# Base Debian (no Alpine): better-sqlite3 es compila nativament i
-# Chromium hi és un .deb normal — a Ubuntu és un snap, que no
-# funciona dins d'un contenidor.
+# Base Debian (no Alpine): better-sqlite3 es compila nativament amb glibc.
 #
 # Tres etapes per no arrossegar les eines de compilació a la imatge
 # final: deps (npm ci amb toolchain) → builder (next build) → runner.
@@ -21,10 +19,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Puppeteer no s'ha de baixar el seu Chromium: la imatge final usa el
-# del sistema. Estalvia ~400 MB i una descàrrega durant el build.
-ENV PUPPETEER_SKIP_DOWNLOAD=true
-
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -32,7 +26,6 @@ RUN npm ci
 FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 
-ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -51,11 +44,9 @@ RUN npm run build
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 
-# Chromium NOMÉS per a l'importador d'Ultimate Guitar (puppeteerFetch.ts,
-# admin). Els PDF ja es generen al navegador i no el necessiten; tampoc cal
-# cap paquet de fonts: les fonts dels PDF viuen a public/fonts.
+# Cap navegador ni paquet de fonts: els PDF es generen al navegador de
+# l'usuari i les seves fonts viuen a public/fonts.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      chromium \
       ca-certificates \
       tini \
     && rm -rf /var/lib/apt/lists/*
@@ -64,11 +55,6 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-
-# Puppeteer llegeix aquesta variable a `launch()` — per això no cal
-# tocar src/lib/importers/puppeteerFetch.ts.
-ENV PUPPETEER_SKIP_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 # Camins dins del volum persistent muntat a /app/data.
 ENV DB_PATH=/app/data/canconer.db
@@ -107,6 +93,6 @@ USER node
 
 EXPOSE 3000
 
-# tini com a PID 1: Chromium deixa processos zombis si ningú els recull.
+# tini com a PID 1: reenvia els senyals a node i recull processos zombis.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["npm", "run", "start"]

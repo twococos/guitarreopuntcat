@@ -1,6 +1,5 @@
 "use client"
 import { Fragment, useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { getT } from "@/lib/i18n"
 import { useToastStore } from "@/hooks/useToasts"
 import { JobStatsView, formatSeconds } from "./JobStatsView"
@@ -22,7 +21,6 @@ interface JobRow {
   not_before: string | null
   error: string | null
   result_song_id: number | null
-  result_proposal_id: number | null
   elapsed_seconds: number | null
   stats: Record<string, unknown> | null
   created_at: string | null
@@ -110,7 +108,6 @@ function formatDuration(seconds: number | null): string {
 export function TranscriptionsTab() {
   const t = getT()
   const tt = t.admin.transcriptionsTab
-  const router = useRouter()
   const toast = useToastStore.getState().show
   const [state, setState] = useState<QueueState>({
     queue: [],
@@ -189,6 +186,22 @@ export function TranscriptionsTab() {
     }
     const data = (await res.json()) as { queued: number }
     toast(tt.actualitzacionsEncuades(data.queued), { type: "success" })
+    load()
+  }
+
+  async function handleAnalyzeMissing(missing: true | "rhythm") {
+    if (!confirm(missing === "rhythm" ? tt.confirmAnalitzarSenseRitme : tt.confirmAnalitzarFalten)) return
+    const res = await fetch("/api/admin/transcriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analyzeMissing: missing }),
+    })
+    if (!res.ok) {
+      toast(t.admin.toasts.errorEncuar, { type: "error" })
+      return
+    }
+    const data = (await res.json()) as { queued: number }
+    toast(t.admin.toasts.transcripcionsEncuades(data.queued, 0, 0), { type: "success" })
     load()
   }
 
@@ -274,7 +287,7 @@ export function TranscriptionsTab() {
 
   function openSongId(j: JobRow): number | null {
     if (j.mode !== "new") return j.song_id
-    return j.status === "done" && j.result_proposal_id === null ? j.result_song_id : null
+    return j.status === "done" ? j.result_song_id : null
   }
 
   function songCell(j: JobRow) {
@@ -430,6 +443,18 @@ export function TranscriptionsTab() {
       )}
 
       <section className="transcriptions-section">
+        <h3>{tt.analitzarTitol}</h3>
+        <div className="panel-toolbar">
+          <button className="btn-xs" onClick={() => handleAnalyzeMissing(true)} title={tt.analitzarFaltenTitle}>
+            {tt.analitzarFalten}
+          </button>
+          <button className="btn-xs" onClick={() => handleAnalyzeMissing("rhythm")} title={tt.analitzarSenseRitmeTitle}>
+            {tt.analitzarSenseRitme}
+          </button>
+        </div>
+      </section>
+
+      <section className="transcriptions-section">
         <div className="panel-toolbar">
           <h3>{tt.processadesTitol}</h3>
           <button
@@ -492,14 +517,6 @@ export function TranscriptionsTab() {
                       {(j.status === "done" || j.stats !== null) && (
                         <button className="btn-xs" onClick={() => toggleStats(j.id)}>
                           {openStats.has(j.id) ? tt.amagarDetalls : tt.detalls}
-                        </button>
-                      )}
-                      {j.result_proposal_id !== null && j.status === "done" && (
-                        <button
-                          className="btn-xs"
-                          onClick={() => router.push(`/app/editor?proposal=${j.result_proposal_id}`)}
-                        >
-                          {tt.revisar}
                         </button>
                       )}
                       {openSongId(j) !== null && (

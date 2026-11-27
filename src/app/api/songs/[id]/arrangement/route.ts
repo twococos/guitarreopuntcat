@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { requireAuth } from "@/lib/session"
 import { songInputSchema } from "@/lib/schemas/song"
 import { createSong, isValidOriginal } from "@/db/queries/songs"
-import { cleanupContent } from "@/lib/importers/cleanupContent"
+import { cleanupContent } from "@/lib/songs/cleanupContent"
 import { SONG_STATE } from "@/lib/songKind"
 
 export const runtime = "nodejs"

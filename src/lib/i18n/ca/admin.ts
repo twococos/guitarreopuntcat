@@ -1,11 +1,10 @@
-// Diccionari ca — àrea admin (/app/admin, /app/admin/import, src/components/admin/*)
+// Diccionari ca — àrea admin (/app/admin, src/components/admin/*)
 
 export const admin = {
   dashboard: {
     titol: "Panell d'administració",
     benvingut: (nom: string) => `Benvingut, ${nom}`,
     backLink: "← Cançoner",
-    backImportLink: "← Panell d'administració",
   },
 
   tabs: {
@@ -14,7 +13,6 @@ export const admin = {
     cancons: "Cançons",
     usuaris: "Usuaris",
     canconers: "Cançoners",
-    importar: "Importar cançons",
     transcripcions: "Transcripcions",
     errors: "Errors",
   },
@@ -75,7 +73,7 @@ export const admin = {
 
   statsCards: {
     canconsPubliques: "Cançons públiques",
-    esborranys: "Esborranys",
+    propostesPendents: "Propostes pendents",
     usuaris: "Usuaris",
     canconers: "Cançoners",
   },
@@ -121,15 +119,10 @@ export const admin = {
     toastActualitzacioEncuada: "Actualització encuada",
     toastActualitzacioJaEnCua: "Ja té una feina a la cua",
     canviarTipusTitle: "Clica per canviar el tipus",
-    estatProposta: "Proposta",
     hintPublica: "Visible i cercable per a tothom",
     hintPrivada: "Només la veu el propietari",
     hintArranjament: "Privada, versió d'una pública…",
-    hintProposta: "Torna a la cua de propostes",
     ferArranjamentBtn: "Fes-ne arranjament",
-    confirmFerProposta: (titol: string) =>
-      `Tornar "${titol}" a la cua de propostes? Deixarà de ser visible (si era pública) fins que s'aprovi.`,
-    toastMogudaAPropostes: "Moguda a la pestanya de propostes.",
     canviarPropietari: "Canvia el propietari",
     senseProprietari: "Sense propietari",
     confirmFerPublica: (titol: string) =>
@@ -265,110 +258,12 @@ export const admin = {
       `Eliminar el cançoner "${titol}" de ${propietari}?`,
   },
 
+  // Pestanya «Propostes» (src/components/admin/proposals/): afegir-ne (Spotify o
+  // YouTube), revisar-ne el vídeo i encuar-les al transcriptor
   proposalsTab: {
-    cercaPlaceholder: "Cerca per títol, artista, àlbum o proposador…",
-    pendents: "Pendents",
-    aprovades: "Aprovades",
-    rebutjades: "Rebutjades",
-    cancellades: "Cancel·lades",
-    totes: "Totes",
-    ordenarPerTitle: "Ordenar per",
-    capPropostaEnAquestaCategoria: "Cap proposta en aquesta categoria.",
-    revisar: "Revisar",
-    reEnviada: "Re-enviada",
-    notaAdmin: "Nota admin:",
-    proposatPer: "Proposat per",
-    per: "per",
-    sortLabels: {
-      titol: "Títol",
-      artista: "Artista",
-      any: "Any de la cançó",
-      album: "Àlbum",
-      createdAt: "Data de la proposta",
-      proposer: "Usuari proposador",
-    },
-    statusLabels: {
-      pending: "Pendent",
-      approved: "Aprovada",
-      rejected: "Rebutjada",
-      cancelled: "Cancel·lada",
-    },
-    ascendent: "Ascendent",
-    descendent: "Descendent",
-  },
-
-  import: {
-    titol: "Importació massiva",
-    subtitol:
-      "Importa cançons des d'un .csv. Es crearan propostes pendents de revisió a nom de l'usuari «Importador».",
-    dropzone: {
-      text: "Arrossega el CSV aquí o fes clic per seleccionar-lo",
-      hint: "Format: link, títol, artista, àlbum, any, youtube, spotify, idioma, etiquetes",
-    },
-    scrapePanel: {
-      titol: "Generador de CSV des d'una pàgina d'artista",
-      hint: "Introdueix un link d'un artista d'acordscatala.cat o d'ultimate-guitar.com i es generaran les files CSV de les cançons llistades.",
-      urlPlaceholder:
-        "https://www.acordscatala.cat/ca/artista o https://www.ultimate-guitar.com/artist/…",
-      nombreCansonsTitol: "Nombre de cançons a importar (1-100)",
-      buscar: "Buscar",
-      cercar: "Cercar",
-      buscant: "Buscant…",
-      cansonsTrobades: (artista: string, n: number) =>
-        `${artista} · ${n} cançons trobades`,
-      copiar: "Copiar",
-      descarregar: ".csv",
-      afegirALaCua: "Afegir a la cua",
-      carregarALaCua: "Carregar a la cua",
-    },
-    preview: {
-      cancellar: "Cancel·lar",
-      buscarLinksTitle:
-        "Cerca a YouTube i Spotify els links que falten (només omple buits)",
-      buscarLinksFalten: "Buscar links que falten",
-      buscantLinks: (fet: number, total: number) =>
-        `Buscant… ${fet}/${total}`,
-      importar: "Importar",
-      importantProgres: (fet: number, total: number) => `${fet} / ${total}`,
-      acabatPrefix: "Acabat:",
-      acabatDuplicades: (dup: number) => `${dup} duplicades`,
-      acabatErrors: (err: number) => `${err} errors`,
-      novaImportacio: "Nova importació",
-      campsObligatoris:
-        "Camps obligatoris (les files que no compleixin se saltaran):",
-      colLink: "Link web",
-      mostrarLlista: (n: number) => `Mostrar llista (${n})`,
-      amagarLlista: (n: number) => `Amagar llista (${n})`,
-      sensseValidar: "sense validar",
-      hostNoSuportat: "(host no suportat)",
-      importarIgualment: "Importar igualment",
-      importarIgualmentTitle:
-        "Marca aquesta fila per importar saltant la validació de camps requerits al següent 'Importar'",
-      editarCampsAriaLabel: "Editar camps",
-      treureDeLaCuaTitle: "Treure aquesta fila de la cua",
-      treureDeLaCuaAriaLabel: "Treure de la cua",
-    },
-    editRow: {
-      urlLabel: "URL",
-      titolLabel: "Títol *",
-      artistaLabel: "Artista *",
-      albumLabel: "Àlbum",
-      anyLabel: "Any",
-      idiomaLabel: "Idioma",
-      youtubeLabel: "YouTube",
-      youtubePlaceholder: "https://www.youtube.com/watch?v=…",
-      spotifyLabel: "Spotify",
-      spotifyPlaceholder: "https://open.spotify.com/track/…",
-      etiquetesLabel: "Etiquetes",
-      etiquetesPlaceholder: "separades per comes",
-    },
-  },
-
-  // Pestanya «Importar cançons» (src/components/admin/import/): Spotify → YouTube → cua
-  importTab: {
-    spotifyTitol: "Des de Spotify",
+    spotifyTitol: "Afegeix des de Spotify",
     spotifyHint:
-      "Enganxa l'enllaç d'una cançó, una llista, un àlbum o un artista de Spotify, o escriu per cercar-hi cançons. Per a cada una es busca el vídeo de YouTube de la versió d'estudi (amb la durada més semblant) i la pots revisar abans d'encuar-la.",
+      "Enganxa l'enllaç d'una cançó, una llista, un àlbum o un artista de Spotify, o escriu per cercar-hi cançons. Passen a la llista de propostes, on es busca el vídeo de YouTube de la versió d'estudi (amb la durada més semblant) perquè el revisis abans d'encuar-la.",
     placeholder: "Enllaç de Spotify o cerca (p. ex. Els Pets Bon dia)",
     carregar: "Carrega",
     carregant: "Carregant…",
@@ -386,21 +281,50 @@ export const admin = {
       search: "Cerca",
     } as Record<string, string>,
     retallada: "Spotify només deixa llegir les 100 primeres cançons d'una llista.",
-    revisioTitol: (n: number) => `Per encuar (${n})`,
-    capRevisio: "Encara no hi ha cap cançó per revisar.",
+    manualTitol: "Afegeix enllaços de YouTube",
+    liniesHint:
+      "Una cançó per línia: enllaç de YouTube, títol, artista i, si vols, l'idioma (ca, es, en…). Passen a la llista amb aquest vídeo ja triat.",
+    liniesPlaceholder: "https://www.youtube.com/watch?v=…, Bon dia, Els Pets, ca",
+    liniesInvalides: (n: number) =>
+      `${n === 1 ? "1 línia no és vàlida" : `${n} línies no són vàlides`}: calen l'enllaç, el títol i l'artista.`,
+    afegeixALaLlista: "Afegeix a la llista",
+    afegides: (creades: number, existeixen: number, pendents: number, cua: number) =>
+      [
+        `${creades} ${creades === 1 ? "afegida" : "afegides"}`,
+        existeixen > 0 ? `${existeixen} ja existeixen` : null,
+        pendents > 0 ? `${pendents} ja eren a la llista` : null,
+        cua > 0 ? `${cua} ja són a la cua` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") + ".",
+    llistaTitol: (n: number) => `Propostes (${n})`,
+    filtre: "Estat de les propostes",
+    filtres: {
+      pending: "Pendents",
+      approved: "Aprovades",
+      rejected: "Rebutjades",
+      cancelled: "Retirades",
+      all: "Totes",
+    } as Record<string, string>,
+    capPendent: "No hi ha cap proposta pendent.",
+    capProposta: "Cap proposta en aquest estat.",
     progres: (fet: number, total: number) => `Cercant vídeos ${fet}/${total}…`,
     marcaBones: "Marca les segures",
     desmarcaTotes: "Desmarca-les totes",
-    buida: "Buida la llista",
-    confirmBuida: "Treure totes les cançons de la llista?",
+    descartaN: (n: number) => `Descarta${n > 0 ? ` (${n})` : ""}`,
+    descartaTitle: "Les afegides per un admin s'esborren; les dels usuaris es rebutgen (sense motiu).",
+    confirmDescarta: (n: number) => `Descartar ${n === 1 ? "1 proposta" : `${n} propostes`}?`,
     idioma: "Idioma",
     idiomaAuto: "Automàtic",
     prioritatAlta: "Davant de la cua",
     prioritatAltaTitle: "Les encua amb prioritat: es processaran abans que les que ja hi ha.",
     encuaN: (n: number) => `Encua ${n === 1 ? "1 cançó" : `${n} cançons`}`,
     veureCua: "Veure la cua",
-    colCanco: "Cançó (Spotify)",
+    colCanco: "Cançó",
     colVideo: "Vídeo de YouTube",
+    colEstat: "Estat",
+    proposadaPer: (nom: string) => `Proposada per ${nom}`,
+    afegidaPerAdmin: "Afegida per un admin",
     buscantVideo: "Buscant el vídeo…",
     senseVideo: "No s'ha trobat cap vídeo",
     errorYoutube: "YouTube no ha respost",
@@ -408,9 +332,13 @@ export const admin = {
     canvia: "Canvia",
     amaga: "Amaga",
     treu: "Treu-la de la llista",
+    rebutja: "Rebutja",
+    rebutjaLa: "Rebutja-la",
+    motiuPlaceholder: "Motiu (opcional): el veurà qui l'ha proposada",
     enganxaVideo: "O enganxa un enllaç de YouTube",
     videoInvalid: "No és un enllaç de YouTube vàlid",
     usa: "Fes-lo servir",
+    videoTriatAMa: "Vídeo triat a mà",
     confianca: { high: "Segura", medium: "Dubtosa", low: "Poc probable" } as Record<string, string>,
     delta: (s: number) => (s === 0 ? "durada exacta" : `${s > 0 ? "+" : "−"}${Math.abs(s)} s`),
     deltaTitle: "Diferència de durada entre el vídeo i la cançó de Spotify",
@@ -422,13 +350,15 @@ export const admin = {
     videoJaTeFeina: (estat: string) => `Aquest vídeo ja té una feina (${estat})`,
     errorEncuar: (motiu: string) => `No s'ha encuat: ${motiu}`,
     encuades: (n: number) => `${n === 1 ? "1 cançó encuada" : `${n} cançons encuades`}`,
-    videoEnganxat: "Vídeo enganxat a mà",
-    manualTitol: "Enllaços de YouTube",
+    encuadesAmbErrors: (n: number, errors: number) =>
+      `${n === 1 ? "1 cançó encuada" : `${n} cançons encuades`} · ${errors} no s'han pogut encuar`,
+    feina: (id: number, estat: string) => `Feina ${id}: ${estat}`,
+    obreLaCanco: "Obre la cançó",
+    motiu: (notes: string) => `Motiu: ${notes}`,
+  },
+
+  transcriptionsTab: {
     analitzarTitol: "Cançons ja publicades",
-    encuarHint:
-      "Una cançó per línia: enllaç de YouTube, títol, artista (títol i artista opcionals). Les cançons es publicaran directament.",
-    encuarPlaceholder: "https://www.youtube.com/watch?v=…, Bon dia, Els Pets",
-    encuar: "Encuar",
     analitzarFalten: "Analitzar les cançons publicades sense anàlisi",
     analitzarFaltenTitle:
       "Afegeix a la cua totes les cançons públiques amb YouTube que encara no tenen anàlisi. No en toca el contingut.",
@@ -437,9 +367,6 @@ export const admin = {
     analitzarSenseRitmeTitle:
       "Torna a analitzar les cançons públiques amb una anàlisi d'abans que el transcriptor detectés l'estil rítmic (el reproductor el fa servir per triar l'acompanyament).",
     confirmAnalitzarSenseRitme: "Encuar de nou l'anàlisi de les cançons publicades que no tenen l'estil rítmic detectat?",
-  },
-
-  transcriptionsTab: {
     actualitzar: "Actualitzar",
     cuaTitol: (n: number) => `Cua (${n})`,
     processadesTitol: "Processades",
@@ -498,7 +425,6 @@ export const admin = {
     },
     sensTitol: "(sense títol)",
     reintentA: (data: string) => `reintent a partir de ${data}`,
-    revisar: "Revisar",
     obrirDepurador: "Obre-la al depurador: el vídeo amb l'anàlisi i cada pas del postprocés",
     cancellar: "Cancel·lar",
     reintentar: "Reintentar",
@@ -613,13 +539,9 @@ export const admin = {
   },
 
   toasts: {
-    canconsTrobades: (added: number, total: number) =>
-      `${added} cançons afegides · ${total} ja hi eren (omeses)`,
-    canconAfegides: (n: number) => `${n} cançons afegides a la cua`,
-    errorParsejantCsv: "Error al parsejar el CSV",
     copiat: "Copiat al porta-retalls",
     errorCopiar: "No s'ha pogut copiar",
-    totesJaHiEren: "Totes les cançons ja eren a la cua",
+    errorCarregar: "No s'ha pogut carregar la llista",
     transcripcionsEncuades: (encuades: number, duplicades: number, errors: number) =>
       `${encuades} encuades · ${duplicades} duplicades · ${errors} errors`,
     errorEncuar: "No s'ha pogut encuar",

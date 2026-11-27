@@ -8,14 +8,12 @@
 export const SONG_STATE = {
   PUBLIC: 0,
   PRIVATE: 1,
-  PENDING: 2,
 } as const
 
-export type SongKind = "public" | "private" | "arrangement" | "proposal"
+export type SongKind = "public" | "private" | "arrangement"
 
 export function songKind(state: number, originalSongId: number | null | undefined): SongKind {
   if (state === SONG_STATE.PUBLIC) return "public"
-  if (state === SONG_STATE.PENDING) return "proposal"
   return originalSongId != null ? "arrangement" : "private"
 }
 

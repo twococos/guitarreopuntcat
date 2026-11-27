@@ -6,12 +6,11 @@ import type { TranscriptionJob, TranscriptionWorker } from "@/db/schema"
 import type { AnalysisCompact, EnqueueJob, JobStats, WorkerDeviceInfo } from "@/lib/schemas/transcriber"
 import type { z } from "zod"
 import type { proposalResultSchema } from "@/lib/schemas/transcriber"
-import { cleanupContent } from "@/lib/importers/cleanupContent"
-import { normalizeSectionTitles } from "@/lib/importers/normalizeSections"
+import { cleanupContent } from "@/lib/songs/cleanupContent"
+import { normalizeSectionTitles } from "@/lib/songs/normalizeSections"
 import { youtubeVideoId } from "@/lib/youtube"
 import { compareVersions, generateWorkerToken, hashWorkerToken } from "@/lib/transcriber/auth.server"
-import { findExistingSongByArtistTitle } from "./proposals"
-import { generateSlugsForNewSong } from "./songs"
+import { findExistingSongByArtistTitle, generateSlugsForNewSong } from "./songs"
 import { getAutoUpdate, getQueueOrder, type QueueOrder } from "./settings"
 import { SONG_STATE } from "@/lib/songKind"
 import { syncAnalysis, type SyncQuality } from "@/lib/transcriber/sync"
@@ -960,7 +959,6 @@ const listCols = {
   notBefore: schema.transcriptionJobs.notBefore,
   error: schema.transcriptionJobs.error,
   resultSongId: schema.transcriptionJobs.resultSongId,
-  resultProposalId: sql<number | null>`(SELECT id FROM song_proposals WHERE song_id = ${schema.transcriptionJobs.resultSongId} ORDER BY id DESC LIMIT 1)`,
   elapsedSeconds: schema.transcriptionJobs.elapsedSeconds,
   stats: schema.transcriptionJobs.stats,
   createdAt: schema.transcriptionJobs.createdAt,
@@ -995,7 +993,6 @@ function mapListRow(j: ListRow) {
     not_before: j.notBefore,
     error: j.error,
     result_song_id: j.resultSongId,
-    result_proposal_id: j.mode === "new" ? j.resultProposalId : null,
     elapsed_seconds: j.elapsedSeconds,
     stats: j.stats ?? null,
     created_at: j.createdAt,

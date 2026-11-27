@@ -44,7 +44,7 @@ git push
 
 El workflow s'executarà immediatament. Ves a la pestaña **Actions** del repo i
 comprova que acaba en verd. El primer build triga uns 5-8 minuts (compila
-`better-sqlite3` i instal·la Chromium); els següents són molt més ràpids gràcies
+`better-sqlite3`); els següents són molt més ràpids gràcies
 al cache.
 
 ### 1.2 Fes pública la imatge (o prepara un token)
@@ -400,18 +400,6 @@ permisos: `sudo chown -R 1000:1000 /opt/canconer/data`.
 El redirect URI de Google Cloud Console no coincideix exactament amb
 `AUTH_URL` + `/api/auth/callback/google`. Revisa que no hi hagi barra final
 a `AUTH_URL` i que sigui `https`, no `http`.
-
-### Els PDF fallen o es queden penjats
-
-Normalment és memòria compartida. El compose ja hi posa `shm_size: 512mb`;
-si tot i així falla, mira la memòria lliure del servidor amb `free -h` —
-Chromium en necessita uns 300-500 MB per PDF. Prova:
-
-```bash
-docker compose exec canconer /usr/bin/chromium --version
-```
-
-Ha de respondre amb la versió. Si no, la imatge no s'ha construït bé.
 
 ### Les analítiques mostren totes les visites des de la mateixa IP
 

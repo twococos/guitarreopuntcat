@@ -3,9 +3,7 @@ import { z } from "zod"
 import { requireAdmin } from "@/lib/session"
 import { changeSongKind, changeSongOwner, isValidOriginal, setSongRhythm } from "@/db/queries/songs"
 import { userExists } from "@/db/queries/admin"
-import { moveSongToProposals } from "@/db/queries/proposals"
 import { getSongAccessRow } from "@/lib/access/songs"
-import { SONG_STATE } from "@/lib/songKind"
 import { logEvent } from "@/lib/analytics/logEvent"
 import { STYLE_IDS } from "@/lib/player/styles"
 
@@ -13,7 +11,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const bodySchema = z.object({
-  kind: z.enum(["public", "private", "arrangement", "proposal"]).optional(),
+  kind: z.enum(["public", "private", "arrangement"]).optional(),
   owner_id: z.number().int().positive().optional(),
   original_song_id: z.number().int().positive().optional(),
   // Estil d'acompanyament fixat (null = el detectat pel transcriptor)
@@ -25,11 +23,9 @@ const bodySchema = z.object({
  *   · `kind: "public"`: sense propietari ni original; rep slugs si no en té.
  *   · `kind: "private"`: propietari = `owner_id`, l'actual, o l'admin.
  *   · `kind: "arrangement"`: cal `original_song_id` (una pública que no sigui ella).
- *   · `kind: "proposal"`: torna a la cua de propostes, a nom del propietari.
  *   · Només `owner_id`: canvia el propietari d'una privada o arranjament.
  *   · `rhythm`: fixa l'estil d'acompanyament del reproductor (null = el detectat). Es pot
- *     combinar amb la resta, i és l'únic que també es pot canviar a les propostes.
- * Les propostes pendents no es toquen aquí.
+ *     combinar amb la resta.
  */
 export async function PATCH(
   request: Request,
@@ -67,9 +63,6 @@ export async function PATCH(
         return NextResponse.json({ ok: true })
       }
     }
-    if (song.state === SONG_STATE.PENDING) {
-      return NextResponse.json({ error: "Les propostes es revisen a la pestanya de propostes" }, { status: 400 })
-    }
     if (owner_id !== undefined && !userExists(owner_id)) {
       return NextResponse.json({ error: "L'usuari no existeix" }, { status: 400 })
     }
@@ -79,9 +72,6 @@ export async function PATCH(
       changeSongKind(id, { kind: "public" })
     } else if (kind === "private") {
       changeSongKind(id, { kind: "private", ownerId })
-    } else if (kind === "proposal") {
-      const r = moveSongToProposals(id, ownerId)
-      if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status })
     } else if (kind === "arrangement") {
       if (original_song_id === undefined || !isValidOriginal(original_song_id, id)) {
         return NextResponse.json({ error: "Cal triar una cançó pública com a original" }, { status: 400 })

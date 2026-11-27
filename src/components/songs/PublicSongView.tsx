@@ -25,7 +25,7 @@ interface Props {
    * versió" hi ha "Edita", i una línia amb el tipus i l'original.
    */
   privateInfo?: {
-    kind: "private" | "arrangement" | "proposal"
+    kind: "private" | "arrangement"
     original: { title: string; href: string | null } | null
     canEdit: boolean
   }
@@ -90,8 +90,6 @@ export function PublicSongView({ song, privateInfo, songbooks = [], player = nul
           {" · "}
           {t.public.publicSong.nomesTu}
         </>
-      ) : privateInfo.kind === "proposal" ? (
-        t.public.publicSong.propostaPendent
       ) : (
         t.public.publicSong.cancoPrivada
       )}
