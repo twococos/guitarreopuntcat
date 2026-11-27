@@ -499,7 +499,7 @@ export const admin = {
     sensTitol: "(sense títol)",
     reintentA: (data: string) => `reintent a partir de ${data}`,
     revisar: "Revisar",
-    obrir: "Obrir",
+    obrirDepurador: "Obre-la al depurador: el vídeo amb l'anàlisi i cada pas del postprocés",
     cancellar: "Cancel·lar",
     reintentar: "Reintentar",
     workersTitol: "Workers",

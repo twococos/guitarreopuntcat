@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { MAX_RAW_BYTES, resultBodySchema } from "@/lib/schemas/transcriber"
+import { MAX_RAW_BYTES, MAX_TRACE_BYTES, resultBodySchema } from "@/lib/schemas/transcriber"
 import { authenticateWorker } from "@/lib/transcriber/auth.server"
 import { jobLostResponse, parseId, readJsonBody } from "@/lib/transcriber/routeUtils.server"
 import { completeJob } from "@/db/queries/transcriptions"
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic"
 
 /**
  * Resultat d'una feina: proposta (forma d'ImportResult) + anàlisi en format compacte, i opcionalment
- * estadístiques i dades crues (`raw`, base64 del paquet del transcriptor).
+ * estadístiques, dades crues (`raw`, base64 del paquet del transcriptor) i la traça del postprocés per al
+ * depurador de l'admin (`trace`, base64 d'un JSON en gzip).
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -29,7 +30,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (raw && (raw.length === 0 || raw.length > MAX_RAW_BYTES)) {
       return NextResponse.json({ error: "Dades crues invàlides" }, { status: 400 })
     }
-    const result = completeJob(worker, id, parsed.data.proposal, parsed.data.analysis, parsed.data.stats ?? null, raw)
+    const trace = parsed.data.trace ? Buffer.from(parsed.data.trace, "base64") : null
+    // Una traça que no és gzip no es desa (el resultat sí)
+    const traceOk = trace && trace.length > 2 && trace.length <= MAX_TRACE_BYTES && trace[0] === 0x1f && trace[1] === 0x8b
+    const result = completeJob(worker, id, parsed.data.proposal, parsed.data.analysis, parsed.data.stats ?? null, raw,
+                               traceOk ? trace : null)
     if (result.status === "lost") return jobLostResponse()
     return NextResponse.json(result)
   } catch (err) {

@@ -265,6 +265,19 @@ export const songAnalysisRaw = sqliteTable("song_analysis_raw", {
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 })
 
+// Traça del postprocés de l'última anàlisi de cada cançó (depura/genera.py del transcriptor): cada pas
+// del pipeline en JSON comprimit amb gzip, per al depurador de l'admin (public/depurador/). La puja el
+// worker amb el resultat; si un worker antic no n'envia, s'esborra (ja no és de l'anàlisi vigent).
+export const songAnalysisTraces = sqliteTable("song_analysis_traces", {
+  songId: integer("song_id")
+    .primaryKey()
+    .references(() => songs.id, { onDelete: "cascade" }),
+  appVersion: text("app_version"),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  size: integer("size").notNull(),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+})
+
 // Tabs d'acords d'internet de cada cançó (fonts/ del transcriptor). Les que troba el worker es
 // reescriuen amb cada anàlisi (src/db/queries/chordSources.ts); les que l'admin afegeix a mà
 // (`manual`) o descarta (`blocked`) es conserven encara que l'última anàlisi no les faci servir, i

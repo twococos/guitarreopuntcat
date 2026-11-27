@@ -347,47 +347,51 @@ export function claimJob(
 
 // ─── Depurador del transcriptor (tx depura) ─────────────────
 
-export interface AnalyzedSongRow {
+export interface DebugSongRow {
   id: number
   title: string
   artist: string
-  youtube_url: string | null
   app_version: string | null
-  has_raw: boolean
   analyzed_at: string | null
+  has_trace: boolean
+  trace_app_version: string | null
 }
 
-/** Cançons amb anàlisi, de la més recent a la més antiga (filtre opcional per títol o artista). */
-export function listAnalyzedSongs(q: string, limit: number): AnalyzedSongRow[] {
-  const filtre = q.trim()
-    ? or(sql`${schema.songs.title} LIKE ${`%${q.trim()}%`}`, sql`${schema.songs.artist} LIKE ${`%${q.trim()}%`}`)
+/**
+ * Depurador de l'admin: cançons amb anàlisi, de la més recent a la més antiga (filtre opcional per
+ * títol, artista o id), i si tenen la traça del postprocés.
+ */
+export function listDebugSongs(q: string, limit: number): DebugSongRow[] {
+  const text = q.trim()
+  const filtre = text
+    ? or(sql`${schema.songs.title} LIKE ${`%${text}%`}`, sql`${schema.songs.artist} LIKE ${`%${text}%`}`,
+         /^\d+$/.test(text) ? eq(schema.songs.id, Number(text)) : undefined)
     : undefined
   return db
     .select({
       id: schema.songs.id,
       title: schema.songs.title,
       artist: schema.songs.artist,
-      youtube_url: schema.songs.youtubeUrl,
       app_version: schema.songAnalyses.appVersion,
-      has_raw: sql<number>`${schema.songAnalysisRaw.songId} IS NOT NULL`,
       analyzed_at: schema.songAnalyses.createdAt,
+      has_trace: sql<number>`${schema.songAnalysisTraces.songId} IS NOT NULL`,
+      trace_app_version: schema.songAnalysisTraces.appVersion,
     })
     .from(schema.songs)
     .innerJoin(schema.songAnalyses, eq(schema.songAnalyses.songId, schema.songs.id))
-    .leftJoin(schema.songAnalysisRaw, eq(schema.songAnalysisRaw.songId, schema.songs.id))
+    .leftJoin(schema.songAnalysisTraces, eq(schema.songAnalysisTraces.songId, schema.songs.id))
     .where(filtre)
     .orderBy(desc(schema.songAnalyses.createdAt), desc(schema.songs.id))
     .limit(limit)
     .all()
-    .map((r) => ({ ...r, has_raw: !!r.has_raw }))
+    .map((r) => ({ ...r, has_trace: !!r.has_trace }))
 }
 
 /**
- * El que rebria un worker en una feina `update` d'aquesta cançó (sense crear cap feina), més el
- * content que va escriure el transcriptor: el depurador refà el postprocés en local amb les mateixes
- * dades i el compara. null si la cançó no té anàlisi.
+ * Depurador de l'admin: la cançó, l'anàlisi vigent (format compacte), el content que hi va escriure
+ * el transcriptor i la traça (gzip, tal com la va pujar el worker). null si no té anàlisi.
  */
-export function songForDebug(songId: number) {
+export function debugSong(songId: number) {
   const row = db
     .select({
       song: schema.songs,
@@ -401,33 +405,46 @@ export function songForDebug(songId: number) {
     .where(eq(schema.songs.id, songId))
     .get()
   if (!row) return null
-  const raw = db
-    .select({ data: schema.songAnalysisRaw.data, appVersion: schema.songAnalysisRaw.appVersion })
-    .from(schema.songAnalysisRaw)
-    .where(eq(schema.songAnalysisRaw.songId, songId))
+  const trace = db
+    .select({ data: schema.songAnalysisTraces.data, appVersion: schema.songAnalysisTraces.appVersion,
+              createdAt: schema.songAnalysisTraces.createdAt })
+    .from(schema.songAnalysisTraces)
+    .where(eq(schema.songAnalysisTraces.songId, songId))
     .get()
-  const chordSources = chordSourcesForClaim(db, songId)
   const s = row.song
   return {
-    song_id: s.id,
-    source_url: s.youtubeUrl,
-    title: s.title,
-    artist: s.artist,
-    language: s.language,
-    key: s.key,
-    capo: s.capo ?? 0,
-    state: s.state,
-    song_content: s.content,
-    song_content_human: s.content !== (row.transcriberContent ?? null),
-    transcriber_content: row.transcriberContent,
-    chord_source_urls: chordSources.urls,
-    chord_source_blocked: chordSources.blocked,
+    song: {
+      id: s.id,
+      title: s.title,
+      artist: s.artist,
+      key: s.key,
+      capo: s.capo ?? 0,
+      content: s.content,
+      // Com al claim: si el content ja no és el que hi va escriure el transcriptor, l'ha editat una persona
+      content_human: s.content !== (row.transcriberContent ?? null),
+      youtube_url: s.youtubeUrl,
+    },
     analysis: row.analysis,
     analysis_app_version: row.appVersion,
     analyzed_at: row.analyzedAt,
-    raw: raw ? Buffer.from(raw.data).toString("base64") : null,
-    raw_app_version: raw?.appVersion ?? null,
+    transcriber_content: row.transcriberContent,
+    trace_gz: trace ? Buffer.from(trace.data) : null,
+    trace_app_version: trace?.appVersion ?? null,
+    trace_created_at: trace?.createdAt ?? null,
+    ...songUpdateState(songId),
   }
+}
+
+/**
+ * «Reprocessa» del depurador: encua una feina `update` de la cançó al principi de la cua, perquè el
+ * worker que la faci en pugi la traça.
+ */
+export function enqueueDebugUpdate(songId: number, userId: number): "queued" | "active" | "unavailable" {
+  if (hasActiveJobForSong(songId)) return "active"
+  const id = insertUpdateJob(songId, userId)
+  if (id === null) return "unavailable"
+  jobAction(id, "top")
+  return "queued"
 }
 
 /** La feina, si és en curs i d'aquest worker. Si no, el worker l'ha de deixar córrer. */
@@ -511,6 +528,19 @@ function saveRaw(tx: Tx, songId: number, raw: Buffer | null, worker: Transcripti
     .run()
 }
 
+/** Traça del postprocés per al depurador. Sense traça (worker antic), la de l'anàlisi anterior ja no serveix. */
+function saveTrace(tx: Tx, songId: number, trace: Buffer | null, worker: TranscriptionWorker): void {
+  if (!trace) {
+    tx.delete(schema.songAnalysisTraces).where(eq(schema.songAnalysisTraces.songId, songId)).run()
+    return
+  }
+  const row = { songId, appVersion: worker.appVersion, data: trace, size: trace.length, createdAt: NOW }
+  tx.insert(schema.songAnalysisTraces)
+    .values(row)
+    .onConflictDoUpdate({ target: schema.songAnalysisTraces.songId, set: row })
+    .run()
+}
+
 function transcriberContentOf(proposal: ProposalResult): string {
   return cleanupContent(normalizeSectionTitles(proposal.content))
 }
@@ -574,6 +604,7 @@ export function completeJob(
   analysis: AnalysisCompact,
   stats: JobStats | null = null,
   raw: Buffer | null = null,
+  trace: Buffer | null = null,
 ): CompleteResult {
   const job = ownedRunningJob(worker.id, jobId)
   if (!job) return { status: "lost" }
@@ -607,6 +638,7 @@ export function completeJob(
         .onConflictDoUpdate({ target: schema.songAnalyses.songId, set: row })
         .run()
       saveRaw(tx, songId, raw, worker)
+      saveTrace(tx, songId, trace, worker)
       saveChordSources(tx, songId, analysis.chord_sources)
       if (job.mode === "update") refreshTranscriberContent(tx, songId, proposal)
       if (metrics.bpm !== null) {
@@ -680,6 +712,7 @@ export function completeJob(
         .values({ ...analysisRow(newSongId, job.id, analysis, worker), transcriberContent: content })
         .run()
       saveRaw(tx, newSongId, raw, worker)
+      saveTrace(tx, newSongId, trace, worker)
       saveChordSources(tx, newSongId, analysis.chord_sources)
       tx.update(schema.transcriptionJobs)
         .set({ ...finish, resultSongId: newSongId })

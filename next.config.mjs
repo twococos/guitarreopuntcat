@@ -21,6 +21,13 @@ const nextConfig = {
       { source: "/admin/:path*", destination: "/app/admin/:path*", permanent: true },
     ]
   },
+  // Depurador del transcriptor (admin): una pàgina estàtica a public/depurador/ (còpia de la del
+  // transcriptor, tools/copia_depurador.py). Les dades les dona /api/admin/depurador/, només a admins.
+  async rewrites() {
+    return [
+      { source: "/depurador", destination: "/depurador/index.html" },
+    ]
+  },
 }
 
 export default nextConfig

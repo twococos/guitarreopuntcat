@@ -1,8 +1,8 @@
 import "server-only"
 import { NextResponse } from "next/server"
 
-/** Mida màxima del cos d'una petició de worker (el resultat sol fer 10-20 KB). */
-const MAX_BODY_BYTES = 2 * 1024 * 1024
+/** Mida màxima del cos d'una petició de worker (el resultat sol fer 10-20 KB, més les dades crues i la traça). */
+const MAX_BODY_BYTES = 4 * 1024 * 1024
 
 /** Llegeix el cos JSON amb límit de mida. Retorna `undefined` si no és vàlid. */
 export async function readJsonBody(req: Request): Promise<unknown> {

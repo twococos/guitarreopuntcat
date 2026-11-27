@@ -163,6 +163,8 @@ export type JobStats = z.infer<typeof jobStatsSchema>
 
 /** Mida màxima del paquet de dades crues, descodificat (en sol fer ~75 KB). */
 export const MAX_RAW_BYTES = 512 * 1024
+/** Traça del postprocés per al depurador (gzip): sol fer 30-60 KB. */
+export const MAX_TRACE_BYTES = 1024 * 1024
 
 export const resultBodySchema = z.object({
   proposal: proposalResultSchema,
@@ -172,6 +174,12 @@ export const resultBodySchema = z.object({
   raw: z
     .string()
     .max(Math.ceil((MAX_RAW_BYTES * 4) / 3) + 4)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, "base64 no vàlid")
+    .optional(),
+  // Traça del postprocés (depura/genera.py del transcriptor) en gzip i base64. Opcional: workers < 0.1.17
+  trace: z
+    .string()
+    .max(Math.ceil((MAX_TRACE_BYTES * 4) / 3) + 4)
     .regex(/^[A-Za-z0-9+/]*={0,2}$/, "base64 no vàlid")
     .optional(),
 })

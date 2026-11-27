@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { getT } from "@/lib/i18n"
 import { useToastStore } from "@/hooks/useToasts"
 import { JobStatsView, formatSeconds } from "./JobStatsView"
+import { IconPlay } from "@/components/shared/Icons"
 
 type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled"
 
@@ -266,6 +267,11 @@ export function TranscriptionsTab() {
 
   /** Títol (enllaç al vídeo), artista, Spotify i error. */
   /** Cançó que obre «Obre»: la de la feina, o la creada si s'ha publicat sense proposta. */
+  /** El depurador (public/depurador/) amb la cançó oberta; la seva llista permet passar a les altres. */
+  function openDebugger(songId: number) {
+    window.open(`/depurador#id=web-${songId}&v=temps`, "depurador")
+  }
+
   function openSongId(j: JobRow): number | null {
     if (j.mode !== "new") return j.song_id
     return j.status === "done" && j.result_proposal_id === null ? j.result_song_id : null
@@ -366,8 +372,9 @@ export function TranscriptionsTab() {
                       </button>
                     )}
                     {j.mode !== "new" && j.song_id !== null && (
-                      <button className="btn-xs" onClick={() => router.push(`/app/editor?id=${j.song_id}`)}>
-                        {tt.obrir}
+                      <button className="btn-xs" onClick={() => openDebugger(j.song_id!)} title={tt.obrirDepurador}
+                              aria-label={tt.obrirDepurador}>
+                        <IconPlay />
                       </button>
                     )}
                     <button className="btn-xs danger" onClick={() => handleJobAction(j.id, "cancel")}>
@@ -496,8 +503,9 @@ export function TranscriptionsTab() {
                         </button>
                       )}
                       {openSongId(j) !== null && (
-                        <button className="btn-xs" onClick={() => router.push(`/app/editor?id=${openSongId(j)}`)}>
-                          {tt.obrir}
+                        <button className="btn-xs" onClick={() => openDebugger(openSongId(j)!)} title={tt.obrirDepurador}
+                                aria-label={tt.obrirDepurador}>
+                          <IconPlay />
                         </button>
                       )}
                       {(j.status === "failed" || j.status === "cancelled") && (
