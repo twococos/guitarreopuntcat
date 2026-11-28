@@ -1,0 +1,25 @@
+{
+  "id": "drums/vcsl-clap",
+  "version": 1,
+  "gain": 1,
+  "pieces": {
+    "hit": [
+      {
+        "file": "1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "3.mp3",
+        "vel": 0
+      },
+      {
+        "file": "4.mp3",
+        "vel": 0
+      }
+    ]
+  }
+}

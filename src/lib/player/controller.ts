@@ -2,7 +2,8 @@
  * src/lib/player/controller.ts — Controlador del reproductor (només navegador).
  *
  * Lliga les peces: carrega l'anàlisi i la sincronització, construeix la cronologia, tria l'estil,
- * fa l'arranjament i el passa al motor, i porta el rellotge del mode actiu:
+ * fa l'arranjament i el passa al motor (carregant abans les mostres dels instruments de l'estil),
+ * i porta el rellotge del mode actiu:
  *  - "video": el vídeo de YouTube marca el temps i és l'únic que sona (la lletra el segueix).
  *  - "solo":  l'AudioContext marca el temps; l'acompanyament sona en el to que es veu (+ celleta).
  * La UI (store de React) rep els canvis d'estat per `onChange` i llegeix la posició amb `now()`.
@@ -11,18 +12,32 @@
 
 import type { AnalysisCompact } from "../schemas/transcriber"
 import type { SyncResult } from "../transcriber/sync"
+import { parse } from "../editor/model"
+import { getSectionType } from "../editor/sections"
 import { arrange, type Groove } from "./arrange"
+import { builtinStyles } from "./builtinStyles"
 import { arrangeContent, type QuickArrangement } from "../arrangement/apply"
 import { buildPlaybackPlan, virtualizeTimeline, type PlaybackPlan } from "../arrangement/plan"
 import { AudioClock, PlanClock, YouTubeClock, type MediaClock } from "./clocks"
 import { AccompanimentEngine } from "./engine"
 import { DEFAULT_MIX, type Mix, type PlayerMode } from "./options"
-import { STYLES, defaultStyle, effectiveStyle, isStyleId, type StyleId } from "./styles"
+import { sampleSetsOf } from "./sampler"
+import { activeTracks, patternForSlot, type StyleDef, type TrackId } from "./styleModel"
+import { defaultStyle, effectiveStyle } from "./styles"
 import { barStartAt, buildTimeline, type Timeline } from "./timeline"
 import { YT_EMBED_ERRORS, YT_STATE, createYouTubePlayer, type YTPlayer } from "./youtube"
 
 export type { Mix, PlayerMode }
 export type StyleSource = "fixed" | "detected" | "default" | "user"
+
+/** El que la UI necessita de cada estil (el selector i la mescla). */
+export interface StyleSummary {
+  id: string
+  name: string
+  tracks: TrackId[]
+  /** Amagat del públic (només el veu l'admin, per provar-lo). */
+  hidden?: boolean
+}
 
 
 export interface ControllerState {
@@ -32,9 +47,15 @@ export interface ControllerState {
   playing: boolean
   /** El vídeo es pot fer servir (hi és i es deixa incrustar). */
   videoOk: boolean
-  style: StyleId
+  style: string
   styleSource: StyleSource
-  detected: { style: StyleId; confidence: number } | null
+  detected: { style: string; confidence: number } | null
+  /** Estils disponibles (base + els creats a l'admin). */
+  styles: StyleSummary[]
+  /** Pistes que fa sonar l'estil actual. */
+  tracks: TrackId[]
+  /** S'estan baixant les mostres dels instruments de l'estil. */
+  soundsLoading: boolean
   rate: number
   timeline: Timeline | null
   /** Arranjament ràpid: seccions sense sincronitzar (no sonen). */
@@ -45,8 +66,12 @@ export interface ControllerOptions {
   songId: number
   youtubeId: string | null
   capo: number
+  /** Content de la cançó (per als noms de les seccions: estrofa, tornada…). */
+  content: string
   /** Estil fixat per l'admin (`songs.rhythm`). */
   fixedStyle: string | null
+  /** Estil triat a la URL (`?estil=`, p. ex. des de l'editor d'estils). */
+  userStyle?: string | null
   /** Arranjament ràpid (§22): el content original i la recepta. La cronologia passa a ser la del
    *  content arranjat (temps virtual) i, en mode vídeo, el rellotge fa els salts. */
   arrangement?: { content: string; qa: QuickArrangement } | null
@@ -63,7 +88,15 @@ export class PlayerController {
   private engine: AccompanimentEngine
   private timeline: Timeline | null = null
   private groove: Groove | null = null
-  private style: StyleId = "pop"
+  private styles = new Map<string, StyleDef>()
+  private style = "pop"
+  /** Content al qual apunten les seccions de la cronologia (l'arranjat, si n'hi ha). */
+  private sectionContent = ""
+  /** Mostres de l'estil actual: es resol quan han carregat (o han fallat). */
+  private soundsReady: Promise<void> = Promise.resolve()
+  private soundsLoaded = true
+  /** Play premut mentre es carreguen: arrencarà quan acabin. */
+  private waitingSounds = false
   private mode: PlayerMode
   private clock: MediaClock | null = null
   private ytClock: YouTubeClock | null = null
@@ -99,6 +132,7 @@ export class PlayerController {
   async load(): Promise<void> {
     this.opts.onChange({ status: "loading", mode: this.mode, videoOk: Boolean(this.opts.youtubeId) })
     let data: AnalysisResponse
+    const stylesP = loadStyles()
     try {
       const res = await fetch(`/api/songs/${this.opts.songId}/analysis?sync=1`)
       if (!res.ok) throw new Error(String(res.status))
@@ -107,11 +141,16 @@ export class PlayerController {
       if (!this.destroyed) this.opts.onChange({ status: "error", error: "load" })
       return
     }
+    const loaded = await stylesP
+    for (const st of loaded.styles) this.styles.set(st.id, st)
+    const hidden = new Set(loaded.hidden)
     if (this.destroyed) return
     let tl = buildTimeline(data.analysis, data.sync)
+    this.sectionContent = this.opts.content
     const arr = this.opts.arrangement
     if (arr) {
       const arranged = arrangeContent(arr.content, arr.qa)
+      this.sectionContent = arranged.content
       const plan = buildPlaybackPlan(tl, arranged)
       if (plan.segments.length) {
         this.plan = plan
@@ -121,18 +160,25 @@ export class PlayerController {
     this.timeline = tl
     const rhythm = data.analysis.rhythm
     this.groove = rhythm?.groove ?? null
-    const detected = isStyleId(rhythm?.style)
-      ? { style: rhythm.style, confidence: rhythm.confidence ?? 0 }
-      : null
-    const eff = effectiveStyle(this.opts.fixedStyle, detected?.style, defaultStyle(tl.pulsesPerBar, tl.compound, tl.bpm))
-    this.style = eff.id
+    const known = (id: string) => this.styles.has(id)
+    const detected = rhythm?.style && known(rhythm.style) ? { style: rhythm.style, confidence: rhythm.confidence ?? 0 } : null
+    const eff = effectiveStyle(this.opts.fixedStyle, detected?.style, defaultStyle(tl.pulsesPerBar, tl.compound, tl.bpm), known)
+    const user = this.opts.userStyle && known(this.opts.userStyle) ? this.opts.userStyle : null
+    this.style = user ?? eff.id
     if (this.mode === "solo") this.rearrange()
     // A punt amb les dades: el vídeo pot trigar (i l'usuari ja pot passar a "només acompanyament")
     this.opts.onChange({
       timeline: tl,
-      style: eff.id,
-      styleSource: eff.source,
+      style: this.style,
+      styleSource: user ? "user" : eff.source,
       detected,
+      styles: [...this.styles.values()].map((st) => ({
+        id: st.id,
+        name: st.name,
+        tracks: activeTracks(st),
+        ...(hidden.has(st.id) ? { hidden: true } : {}),
+      })),
+      tracks: this.currentTracks(),
       status: "ready",
       unsynced: this.plan?.unsynced.length ?? 0,
     })
@@ -250,19 +296,61 @@ export class PlayerController {
 
   // ── Arranjament ────────────────────────────────────────────────────────────
 
-  /** Sona el que es veu: acords transposats + celleta. */
-  private rearrange() {
-    if (!this.timeline) return
-    const pitchShift = this.semitones + this.opts.capo
-    const events = arrange(this.timeline, { style: this.style, pitchShift, groove: this.groove })
-    this.engine.setEvents(events)
+  private currentStyle(): StyleDef | null {
+    return this.styles.get(this.style) ?? this.styles.get("pop") ?? null
   }
 
-  setStyle(style: StyleId) {
-    if (!STYLES[style]) return
+  private currentTracks(): TrackId[] {
+    const st = this.currentStyle()
+    return st ? activeTracks(st) : []
+  }
+
+  /** Patró de cada secció de la cronologia, segons el mapa de seccions de l'estil. */
+  private sectionPatterns(style: StyleDef): string[] {
+    if (!this.timeline) return []
+    const blocks = parse(this.sectionContent.replace(/\r/g, "")).blocks
+    return this.timeline.sections.map((s) => {
+      const b = blocks[s.block]
+      const type = b?.kind === "section" ? getSectionType(b.name.replace(/<[^>]*>/g, "")) : null
+      return patternForSlot(style, type ?? "Estrofa")?.id ?? ""
+    })
+  }
+
+  /** Sona el que es veu: acords transposats + celleta. */
+  private rearrange() {
+    const style = this.currentStyle()
+    if (!this.timeline || !style) return
+    const pitchShift = this.semitones + this.opts.capo
+    const events = arrange(this.timeline, {
+      style,
+      pitchShift,
+      groove: this.groove,
+      sectionPatterns: this.sectionPatterns(style),
+    })
+    this.engine.configure(style)
+    this.engine.setEvents(events)
+    const sets = sampleSetsOf(events)
+    if (sets.size === 0) {
+      this.soundsReady = Promise.resolve()
+      this.soundsLoaded = true
+      return
+    }
+    this.soundsLoaded = false
+    this.opts.onChange({ soundsLoading: true })
+    const ready = this.engine.ensureSamples(sets)
+    this.soundsReady = ready
+    void ready.then(() => {
+      if (this.destroyed || this.soundsReady !== ready) return
+      this.soundsLoaded = true
+      this.opts.onChange({ soundsLoading: false })
+    })
+  }
+
+  setStyle(style: string) {
+    if (!this.styles.has(style)) return
     this.style = style
     if (this.mode === "solo") this.rearrange()
-    this.opts.onChange({ style, styleSource: "user" })
+    this.opts.onChange({ style, styleSource: "user", tracks: this.currentTracks() })
   }
 
   setSemitones(semitones: number) {
@@ -280,8 +368,8 @@ export class PlayerController {
     return { ...this.mix }
   }
 
-  /** Mescla desada (localStorage) de l'usuari. */
-  restoreMix(saved: Partial<Mix>) {
+  /** Mescla desada (localStorage) de l'usuari, ja migrada (options.ts, `restoreMix`). */
+  restoreMix(saved: Mix) {
     this.mix = { ...DEFAULT_MIX, ...saved }
     this.engine.setLevels(this.mix)
   }
@@ -314,7 +402,24 @@ export class PlayerController {
       this.clock.play()
       return
     }
-    // Sol: des de l'inici del compàs, amb un compàs de compte enrere
+    // Sol: primer, les mostres dels instruments (només el primer cop triga)
+    if (!this.soundsLoaded) {
+      if (this.waitingSounds) return
+      this.waitingSounds = true
+      const ready = this.soundsReady
+      void ready.then(() => {
+        if (!this.waitingSounds || this.destroyed) return
+        this.waitingSounds = false
+        this.startSolo()
+      })
+      return
+    }
+    this.startSolo()
+  }
+
+  /** Sol: des de l'inici del compàs, amb un compàs de compte enrere. */
+  private startSolo() {
+    if (!this.clock || !this.timeline) return
     const tl = this.timeline
     let pos = this.clock.now()
     if (pos >= tl.duration - 500) pos = 0
@@ -329,6 +434,7 @@ export class PlayerController {
   }
 
   pause() {
+    this.waitingSounds = false
     if (!this.clock) return
     this.clock.pause()
     this.engine.stopAll()
@@ -336,7 +442,7 @@ export class PlayerController {
   }
 
   toggle() {
-    if (this.isPlaying()) this.pause()
+    if (this.isPlaying() || this.waitingSounds) this.pause()
     else this.play()
   }
 
@@ -359,4 +465,17 @@ export class PlayerController {
     }
     void this.ctx.close()
   }
+}
+
+/** Estils de l'API (base + modificats i nous de l'admin); si no hi arriba, els base. */
+async function loadStyles(): Promise<{ styles: StyleDef[]; hidden: string[] }> {
+  try {
+    const res = await fetch("/api/player/styles")
+    if (!res.ok) throw new Error(String(res.status))
+    const data = (await res.json()) as { styles?: StyleDef[]; hidden?: string[] }
+    if (Array.isArray(data.styles) && data.styles.length) return { styles: data.styles, hidden: data.hidden ?? [] }
+  } catch {
+    // sense xarxa o ruta: els base
+  }
+  return { styles: builtinStyles(), hidden: [] }
 }

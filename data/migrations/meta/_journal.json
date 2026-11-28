@@ -106,6 +106,27 @@
       "when": 1795787803356,
       "tag": "0014_proposals_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1795808833250,
+      "tag": "0015_accompaniment_styles",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1795864554818,
+      "tag": "0016_accompaniment_styles_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795878303496,
+      "tag": "0017_instrument_presets",
+      "breakpoints": true
     }
   ]
 }

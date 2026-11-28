@@ -1,0 +1,33 @@
+{
+  "id": "drums/swirly-bongoL",
+  "version": 1,
+  "gain": 1,
+  "pieces": {
+    "hit": [
+      {
+        "file": "v1r1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "v1r2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "v2r1.mp3",
+        "vel": 0.45
+      },
+      {
+        "file": "v2r2.mp3",
+        "vel": 0.45
+      },
+      {
+        "file": "v3r1.mp3",
+        "vel": 0.75
+      },
+      {
+        "file": "v3r2.mp3",
+        "vel": 0.75
+      }
+    ]
+  }
+}

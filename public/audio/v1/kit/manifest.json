@@ -1,0 +1,147 @@
+{
+  "id": "kit",
+  "version": 1,
+  "gain": 1,
+  "pieces": {
+    "kick": [
+      {
+        "file": "kick_snoff_vl2_rr1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "kick_snoff_vl2_rr2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "kick_snoff_vl4_rr1.mp3",
+        "vel": 0.6
+      },
+      {
+        "file": "kick_snoff_vl4_rr2.mp3",
+        "vel": 0.6
+      }
+    ],
+    "snare": [
+      {
+        "file": "snare_center_vl10.mp3",
+        "vel": 0
+      },
+      {
+        "file": "snare_center_vl11.mp3",
+        "vel": 0
+      },
+      {
+        "file": "snare_center_vl22.mp3",
+        "vel": 0.45
+      },
+      {
+        "file": "snare_center_vl23.mp3",
+        "vel": 0.45
+      },
+      {
+        "file": "snare_center_vl33.mp3",
+        "vel": 0.75
+      },
+      {
+        "file": "snare_center_vl35.mp3",
+        "vel": 0.75
+      }
+    ],
+    "rim": [
+      {
+        "file": "rim_crossstick_vl8.mp3",
+        "vel": 0
+      },
+      {
+        "file": "rim_crossstick_vl14.mp3",
+        "vel": 0.55
+      }
+    ],
+    "hhc": [
+      {
+        "file": "hhc_closed_vl2_rr1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "hhc_closed_vl2_rr2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "hhc_closed_vl4_rr1.mp3",
+        "vel": 0.6
+      },
+      {
+        "file": "hhc_closed_vl4_rr2.mp3",
+        "vel": 0.6
+      }
+    ],
+    "hho": [
+      {
+        "file": "hho_open_vl2_rr1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "hho_open_vl3_rr1.mp3",
+        "vel": 0.55
+      }
+    ],
+    "ride": [
+      {
+        "file": "ride_ride_vl2_rr1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "ride_ride_vl2_rr2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "ride_ride_vl3_rr1.mp3",
+        "vel": 0.6
+      }
+    ],
+    "crash": [
+      {
+        "file": "crash_crash_vl2_rr1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "crash_crash_vl3_rr1.mp3",
+        "vel": 0.6
+      }
+    ],
+    "tomH": [
+      {
+        "file": "tomH_center_vl6.mp3",
+        "vel": 0
+      },
+      {
+        "file": "tomH_center_vl13.mp3",
+        "vel": 0.6
+      }
+    ],
+    "tomL": [
+      {
+        "file": "tomL_center_vl6.mp3",
+        "vel": 0
+      },
+      {
+        "file": "tomL_center_vl13.mp3",
+        "vel": 0.6
+      }
+    ],
+    "shaker": [
+      {
+        "file": "shaker_1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "shaker_2.mp3",
+        "vel": 0
+      },
+      {
+        "file": "shaker_3.mp3",
+        "vel": 0
+      }
+    ]
+  }
+}

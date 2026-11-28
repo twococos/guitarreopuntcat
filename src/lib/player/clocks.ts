@@ -326,3 +326,54 @@ export interface PlaybackPlanLike {
   segments: { from: number; to: number; at: number }[]
   duration: number
 }
+
+/**
+ * Rellotge en bucle sobre l'AudioContext (editor d'estils de l'admin): torna a 0 en arribar al
+ * final. El motor veu el salt enrere i torna a programar des del principi.
+ */
+export class LoopClock implements PlaybackClock {
+  private start = 0
+  private running = false
+  private pausedAt = 0
+
+  constructor(
+    private ctx: AudioContext,
+    private duration: number,
+  ) {}
+
+  setDuration(ms: number) {
+    const pos = this.now()
+    this.duration = Math.max(ms, 1)
+    this.seek(pos % this.duration)
+  }
+
+  now(): number {
+    if (!this.running) return this.pausedAt
+    const t = (this.ctx.currentTime - this.start) * 1000
+    return t < 0 ? t : t % this.duration
+  }
+
+  playing(): boolean {
+    return this.running
+  }
+
+  rate(): number {
+    return 1
+  }
+
+  /** Arrenca a `from` d'aquí a `delay` segons. */
+  play(from = 0, delay = 0.05) {
+    this.start = this.ctx.currentTime + delay - from / 1000
+    this.running = true
+  }
+
+  pause() {
+    this.pausedAt = this.now()
+    this.running = false
+  }
+
+  seek(ms: number) {
+    if (this.running) this.start = this.ctx.currentTime - ms / 1000
+    else this.pausedAt = ms
+  }
+}

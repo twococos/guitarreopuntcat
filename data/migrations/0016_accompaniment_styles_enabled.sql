@@ -1,0 +1,1 @@
+ALTER TABLE `accompaniment_styles` ADD `enabled` integer DEFAULT true NOT NULL;

@@ -10,9 +10,7 @@ import { useSession } from "next-auth/react"
 import { parse } from "@/lib/editor/model"
 import { getT } from "@/lib/i18n"
 import { ALL_FLATS, ALL_SHARPS, respellAccidentals, transposeChord } from "@/lib/transpose"
-import type { Mix } from "@/lib/player/controller"
-import { RATE_RANGE } from "@/lib/player/options"
-import { STYLE_IDS, type StyleId } from "@/lib/player/styles"
+import { RATE_RANGE, type MixTrack } from "@/lib/player/options"
 import { indexAt } from "@/lib/player/timeline"
 import { usePlayer, usePlayerActions, usePlayerFrame, usePlayerView } from "./PlayerProvider"
 import { IconPause, IconPlay } from "@/components/shared/Icons"
@@ -287,8 +285,6 @@ export function ModeSwitch() {
   )
 }
 
-const MIX_TRACKS: (keyof Mix)[] = ["guitar", "bass", "perc", "click"]
-
 /** Ajustos: en mode vídeo només la velocitat; en mode sol, també el ritme i la mescla. */
 export function PlayerSettings() {
   const tp = getT().public.player
@@ -300,7 +296,12 @@ export function PlayerSettings() {
   const detected = usePlayer((s) => s.detected)
   const fixedStyle = usePlayer((s) => s.fixedStyle)
   const mix = usePlayer((s) => s.mix)
+  const styles = usePlayer((s) => s.styles)
+  const tracks = usePlayer((s) => s.tracks)
+  const soundsLoading = usePlayer((s) => s.soundsLoading)
   const rate = usePlayer((s) => s.rate)
+  const styleName = (id: string) => styles.find((st) => st.id === id)?.name ?? id
+  const mixTracks: MixTrack[] = [...tracks, "click"]
   const marksId = useId()
   const ready = usePlayer((s) => s.status === "ready")
   const actions = usePlayerActions()
@@ -320,18 +321,19 @@ export function PlayerSettings() {
               className="player-select"
               value={style}
               disabled={!ready}
-              onChange={(e) => actions.setStyle(e.target.value as StyleId)}
+              onChange={(e) => actions.setStyle(e.target.value)}
             >
-              {STYLE_IDS.map((id) => (
-                <option key={id} value={id}>
-                  {tp.estils[id]}
+              {styles.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.hidden ? `${st.name} ${tp.ocult}` : st.name}
                 </option>
               ))}
             </select>
           </label>
+          {soundsLoading && <p className="player-hint">{tp.carregantSons}</p>}
           {detected && styleSource !== "detected" && (
             <p className="player-hint">
-              {tp.ritmeDetectat(tp.estils[detected.style], Math.round(detected.confidence * 100))}
+              {tp.ritmeDetectat(styleName(detected.style), Math.round(detected.confidence * 100))}
             </p>
           )}
           {isAdmin && ready && (
@@ -351,7 +353,7 @@ export function PlayerSettings() {
 
           <fieldset className="player-mix">
             <legend className="player-field-label">{tp.mescla}</legend>
-            {MIX_TRACKS.map((k) => (
+            {mixTracks.map((k) => (
               <label key={k} className="player-slider">
                 <span>{tp.volum[k]}</span>
                 <input

@@ -1,0 +1,17 @@
+{
+  "id": "drums/vcsl-agogoL",
+  "version": 1,
+  "gain": 1,
+  "pieces": {
+    "hit": [
+      {
+        "file": "1.mp3",
+        "vel": 0
+      },
+      {
+        "file": "2.mp3",
+        "vel": 0.5
+      }
+    ]
+  }
+}

@@ -5,6 +5,8 @@ import type { ProposalMatch } from "@/lib/schemas/proposal"
 import type { ReportItem } from "@/lib/schemas/report"
 import type { AnalysisCompact, JobStats, WorkerDeviceInfo } from "@/lib/schemas/transcriber"
 import type { SyncQuality } from "@/lib/transcriber/sync"
+import type { StyleDef, StyleDefV2 } from "@/lib/player/styleModel"
+import type { PresetDef } from "@/lib/player/instrumentPresets"
 
 // ─── Cançons ────────────────────────────────────────────────
 export const songs = sqliteTable(
@@ -383,6 +385,33 @@ export const songReportItems = sqliteTable(
   }),
 )
 
+// Estils d'acompanyament del reproductor (§24). Una fila amb l'ID d'un estil base
+// (STYLE_IDS de src/lib/player/styles.ts) n'és la versió modificada per l'admin;
+// «Restaura l'original» l'esborra. La resta són estils nous. `def` és un StyleDef
+// (src/lib/player/styleModel.ts), validat amb src/lib/schemas/accompaniment.ts; les files
+// desades en v2 es migren en llegir-les (normalizeStyle). `enabled`: els nous es poden
+// amagar del reproductor públic (els base surten sempre).
+export const accompanimentStyles = sqliteTable("accompaniment_styles", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  def: text("def", { mode: "json" }).$type<StyleDef | StyleDefV2>().notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+  updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+})
+
+/** Presets d'instrument de l'editor d'estils (§24): el so d'una pista per reutilitzar-lo. */
+export const instrumentPresets = sqliteTable("instrument_presets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  track: text("track").notNull(),
+  def: text("def", { mode: "json" }).$type<PresetDef>().notNull(),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+  updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+})
+
 // ─── Tipus inferits ─────────────────────────────────────────
 export type Song = typeof songs.$inferSelect
 export type SongInsert = typeof songs.$inferInsert
@@ -400,3 +429,4 @@ export type SongAnalysis = typeof songAnalyses.$inferSelect
 export type SongChordSource = typeof songChordSources.$inferSelect
 export type SongReport = typeof songReports.$inferSelect
 export type SongReportItem = typeof songReportItems.$inferSelect
+export type AccompanimentStyleRow = typeof accompanimentStyles.$inferSelect

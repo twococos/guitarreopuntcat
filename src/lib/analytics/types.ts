@@ -55,7 +55,7 @@ export type EventMetadataMap = {
   signout: Record<string, never>
   account_update: Record<string, never>
   account_delete: Record<string, never>
-  admin_action: { action: string; target_id?: number; count?: number }
+  admin_action: { action: string; target_id?: number | string; count?: number }
   api_error: { message: string; code?: string }
   suspicious_burst: { rpm: number; threshold: number }
 }

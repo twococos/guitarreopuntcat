@@ -20,8 +20,9 @@ export const runtime = "nodejs"
 export const config = {
   matcher: [
     // Exclou estàtics de Next, recursos de imatge, favicon, assets, rutes d'auth i track intern,
-    // l'API dels workers de transcripció (els heartbeats no són visites) i el depurador de l'admin
-    "/((?!_next/static|_next/image|favicon|assets|api/auth|api/track|api/transcriber|api/admin/depurador|depurador).*)",
+    // l'API dels workers de transcripció (els heartbeats no són visites), el depurador de l'admin i
+    // les mostres del reproductor (desenes de fitxers per play: inflarien les visites i les ràfegues)
+    "/((?!_next/static|_next/image|favicon|assets|audio/|api/auth|api/track|api/transcriber|api/admin/depurador|depurador).*)",
   ],
 }
 

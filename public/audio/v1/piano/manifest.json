@@ -1,0 +1,177 @@
+{
+  "id": "piano",
+  "version": 1,
+  "gain": 1,
+  "zones": [
+    {
+      "root": 36,
+      "file": "c1_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 36,
+      "file": "c1_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 40,
+      "file": "e1_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 40,
+      "file": "e1_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 43,
+      "file": "g1_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 43,
+      "file": "g1_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 45,
+      "file": "a1_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 45,
+      "file": "a1_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 48,
+      "file": "c2_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 48,
+      "file": "c2_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 52,
+      "file": "e2_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 52,
+      "file": "e2_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 55,
+      "file": "g2_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 55,
+      "file": "g2_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 57,
+      "file": "a2_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 57,
+      "file": "a2_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 60,
+      "file": "c3_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 60,
+      "file": "c3_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 64,
+      "file": "e3_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 64,
+      "file": "e3_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 67,
+      "file": "g3_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 67,
+      "file": "g3_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 69,
+      "file": "a3_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 69,
+      "file": "a3_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 72,
+      "file": "c4_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 72,
+      "file": "c4_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 76,
+      "file": "e4_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 76,
+      "file": "e4_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 79,
+      "file": "g4_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 79,
+      "file": "g4_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 81,
+      "file": "a4_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 81,
+      "file": "a4_v2.mp3",
+      "vel": 0.55
+    },
+    {
+      "root": 84,
+      "file": "c5_v1.mp3",
+      "vel": 0
+    },
+    {
+      "root": 84,
+      "file": "c5_v2.mp3",
+      "vel": 0.55
+    }
+  ]
+}

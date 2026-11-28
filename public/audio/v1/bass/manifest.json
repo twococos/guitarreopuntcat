@@ -1,0 +1,107 @@
+{
+  "id": "bass",
+  "version": 1,
+  "gain": 1,
+  "zones": [
+    {
+      "root": 28,
+      "file": "e2_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 28,
+      "file": "e2_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 31,
+      "file": "g2_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 31,
+      "file": "g2_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 34,
+      "file": "bb2_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 34,
+      "file": "bb2_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 37,
+      "file": "db3_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 37,
+      "file": "db3_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 40,
+      "file": "e3_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 40,
+      "file": "e3_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 43,
+      "file": "g3_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 43,
+      "file": "g3_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 46,
+      "file": "bb3_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 46,
+      "file": "bb3_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 49,
+      "file": "db4_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 49,
+      "file": "db4_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 52,
+      "file": "e4_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 52,
+      "file": "e4_f.mp3",
+      "vel": 0.6
+    },
+    {
+      "root": 55,
+      "file": "g4_mp.mp3",
+      "vel": 0
+    },
+    {
+      "root": 55,
+      "file": "g4_f.mp3",
+      "vel": 0.6
+    }
+  ]
+}

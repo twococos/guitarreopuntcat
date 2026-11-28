@@ -5,7 +5,8 @@ import { changeSongKind, changeSongOwner, isValidOriginal, setSongRhythm } from 
 import { userExists } from "@/db/queries/admin"
 import { getSongAccessRow } from "@/lib/access/songs"
 import { logEvent } from "@/lib/analytics/logEvent"
-import { STYLE_IDS } from "@/lib/player/styles"
+import { styleExists } from "@/db/queries/accompanimentStyles"
+import { styleIdSchema } from "@/lib/schemas/accompaniment"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,8 +15,8 @@ const bodySchema = z.object({
   kind: z.enum(["public", "private", "arrangement"]).optional(),
   owner_id: z.number().int().positive().optional(),
   original_song_id: z.number().int().positive().optional(),
-  // Estil d'acompanyament fixat (null = el detectat pel transcriptor)
-  rhythm: z.enum(STYLE_IDS).nullable().optional(),
+  // Estil d'acompanyament fixat (null = el detectat pel transcriptor): un dels base o un de nou
+  rhythm: styleIdSchema.nullable().optional(),
 })
 
 /**
@@ -51,6 +52,9 @@ export async function PATCH(
     const song = getSongAccessRow(id)
     if (!song) return NextResponse.json({ error: "Cançó no trobada" }, { status: 404 })
     if (rhythm !== undefined) {
+      if (rhythm !== null && !styleExists(rhythm)) {
+        return NextResponse.json({ error: "L'estil no existeix" }, { status: 400 })
+      }
       setSongRhythm(id, rhythm)
       if (kind === undefined && owner_id === undefined) {
         logEvent({

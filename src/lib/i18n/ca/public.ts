@@ -115,7 +115,7 @@ export const public_ = {
   // Reproductor «Toca-la» (src/components/player/)
   player: {
     tocala: "Toca-la",
-    tocalaTitle: "Toca-la seguint la cançó: lletra i acords al ritme del vídeo, amb guitarra d'acompanyament",
+    tocalaTitle: "Toca-la seguint la cançó: lletra i acords al ritme del vídeo, amb acompanyament",
     play: "Reprodueix",
     pausa: "Pausa",
     tancar: "Tanca el reproductor",
@@ -127,7 +127,7 @@ export const public_ = {
     modeVideo: "Amb la cançó",
     modeSolo: "Només acompanyament",
     modeVideoHint: "Sona el vídeo i la lletra el segueix.",
-    modeSoloHint: "Sense vídeo, al tempo que triïs. La guitarra sona en el to que veus.",
+    modeSoloHint: "Sense vídeo, al tempo que triïs. L'acompanyament sona en el to que veus.",
     transposatVideo: "Has canviat el to: els acords que veus no són els del vídeo.",
     acordAra: "Acord que sona",
     compas: (n: number) => (n === 0 ? "Anacrusi" : `Compàs ${n}`),
@@ -145,11 +145,16 @@ export const public_ = {
     treuRitmeFixat: "Torna al detectat",
     mescla: "Mescla",
     volum: {
-      guitar: "Guitarra",
+      acoustic: "Guitarra",
+      electric: "Guitarra elèctrica",
+      keys: "Teclat",
       bass: "Baix",
-      perc: "Percussió",
+      drums: "Bateria",
       click: "Clic",
     },
+    carregantSons: "Carregant els sons dels instruments…",
+    /** Al selector d'estil (només admin): un estil nou amagat del públic. */
+    ocult: "(ocult)",
     velocitat: "Velocitat",
     velocitatHint: "Doble clic: torna al 100 %",
     percent: (n: number) => `${n} %`,

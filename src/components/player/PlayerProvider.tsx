@@ -16,8 +16,7 @@ import { useToastStore } from "@/hooks/useToasts"
 import { getT } from "@/lib/i18n"
 import { createUnlockedAudioContext } from "@/lib/player/audioUnlock"
 import type { ControllerState, PlayerController } from "@/lib/player/controller"
-import { DEFAULT_MIX, type Mix, type PlayerMode } from "@/lib/player/options"
-import type { StyleId } from "@/lib/player/styles"
+import { DEFAULT_MIX, restoreMix, type Mix, type PlayerMode } from "@/lib/player/options"
 import { indexAt } from "@/lib/player/timeline"
 import { applyArrangement } from "@/lib/arrangement/apply"
 import type { QuickArrangement } from "@/lib/schemas/arrangement"
@@ -54,7 +53,7 @@ export interface PlayerActions {
   toggle: () => void
   seek: (ms: number) => void
   setMode: (m: PlayerMode) => void
-  setStyle: (s: StyleId) => void
+  setStyle: (s: string) => void
   setMix: (m: Partial<Mix>) => void
   setRate: (r: number) => void
   setFollowing: (f: boolean) => void
@@ -62,7 +61,7 @@ export interface PlayerActions {
   setSettingsOpen: (o: boolean) => void
   setVideoElement: (el: HTMLElement | null) => void
   /** Admin: desa l'estil actual (o null) com a `songs.rhythm`. */
-  fixStyle: (style: StyleId | null) => Promise<void>
+  fixStyle: (style: string | null) => Promise<void>
   /** Salta a la secció anterior (-1) o següent (+1). */
   stepSection: (dir: -1 | 1) => void
   now: () => number
@@ -114,6 +113,9 @@ function initialState(song: PlayerSong): PlayerUiState {
     style: "pop",
     styleSource: "default",
     detected: null,
+    styles: [],
+    tracks: [],
+    soundsLoading: false,
     rate: 1,
     timeline: null,
     unsynced: 0,
@@ -214,7 +216,9 @@ export function PlayerProvider({
       onOpenRef.current?.()
       // Dins el clic: el context d'àudio i el desbloqueig d'iOS
       const ctx = createUnlockedAudioContext()
-      const savedMix = readStorage<Partial<Mix>>(MIX_KEY) ?? {}
+      const savedMix = restoreMix(readStorage<Record<string, unknown>>(MIX_KEY))
+      // ?estil=<id>: per provar un estil (l'enllaç de l'editor d'estils de l'admin)
+      const userStyle = new URLSearchParams(window.location.search).get("estil")
       set({ open: true, status: "loading", error: null, following: true })
       void loadController().then(async ({ PlayerController }) => {
         if (!store.getState().open) {
@@ -226,7 +230,9 @@ export function PlayerProvider({
             songId: song.id,
             youtubeId: song.youtubeId,
             capo: song.capo,
+            content: song.content,
             fixedStyle: store.getState().fixedStyle,
+            userStyle,
             arrangement: song.arrangement ? { content: song.content, qa: song.arrangement } : null,
             onChange: set,
           },

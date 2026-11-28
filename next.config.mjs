@@ -23,6 +23,16 @@ const nextConfig = {
   },
   // Depurador del transcriptor (admin): una pàgina estàtica a public/depurador/ (còpia de la del
   // transcriptor, tools/copia_depurador.py). Les dades les dona /api/admin/depurador/, només a admins.
+  // Mostres dels instruments del reproductor (public/audio/v1/, scripts/prepare-samples.mjs): la
+  // ruta porta la versió, així que es poden desar per sempre (un canvi de mostres va a v2/).
+  async headers() {
+    return [
+      {
+        source: "/audio/v1/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ]
+  },
   async rewrites() {
     return [
       { source: "/depurador", destination: "/depurador/index.html" },

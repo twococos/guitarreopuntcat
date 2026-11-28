@@ -11,6 +11,7 @@ import { UsersTab } from "@/components/admin/UsersTab"
 import { CanconersTab } from "@/components/admin/CanconersTab"
 import { TranscriptionsTab } from "@/components/admin/TranscriptionsTab"
 import { ReportsTab } from "@/components/admin/ReportsTab"
+import { StylesTab } from "@/components/admin/StylesTab"
 import { AnalyticsPanel } from "@/components/admin/analytics/AnalyticsPanel"
 import {
   IconBarChart,
@@ -20,10 +21,11 @@ import {
   IconBookOpen,
   IconWand,
   IconFlag,
+  IconGuitar,
 } from "@/components/shared/Icons"
 import { AppHeader } from "@/components/songbook/AppHeader"
 
-type Tab = "stats" | "proposals" | "reports" | "songs" | "users" | "canconers" | "transcriptions" | "analytics"
+type Tab = "stats" | "proposals" | "reports" | "songs" | "users" | "canconers" | "transcriptions" | "styles" | "analytics"
 
 const VALID_TABS: Tab[] = [
   "stats",
@@ -33,6 +35,7 @@ const VALID_TABS: Tab[] = [
   "users",
   "canconers",
   "transcriptions",
+  "styles",
   "analytics",
 ]
 
@@ -143,6 +146,12 @@ export default function AdminPage() {
           <IconWand /> {t.admin.tabs.transcripcions}
         </button>
         <button
+          className={`tab ${tab === "styles" ? "active" : ""}`}
+          onClick={() => setTab("styles")}
+        >
+          <IconGuitar /> {t.admin.tabs.estils}
+        </button>
+        <button
           className={`tab ${tab === "analytics" ? "active" : ""}`}
           onClick={() => setTab("analytics")}
         >
@@ -160,6 +169,7 @@ export default function AdminPage() {
         {tab === "users" && <UsersTab />}
         {tab === "canconers" && <CanconersTab />}
         {tab === "transcriptions" && <TranscriptionsTab />}
+        {tab === "styles" && <StylesTab />}
         {tab === "analytics" && <AnalyticsPanel />}
       </div>
     </>

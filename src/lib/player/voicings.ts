@@ -228,3 +228,66 @@ export function bassMidi(pc: number, interval = 0): number {
   const n = 28 + ((pc + interval - 4 + 24) % 12)
   return n
 }
+
+// ── Teclat ────────────────────────────────────────────────────────────────────
+
+/** Intervals (semitons des de l'arrel) de cada qualitat. */
+const INTERVALS: Record<Quality, readonly number[]> = {
+  maj: [0, 4, 7], m: [0, 3, 7], "7": [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  m7b5: [0, 3, 6, 10], dim: [0, 3, 6], dim7: [0, 3, 6, 9], aug: [0, 4, 8],
+  sus4: [0, 5, 7], sus2: [0, 2, 7], "7sus4": [0, 5, 7, 10], "6": [0, 4, 7, 9], m6: [0, 3, 7, 9],
+  add9: [0, 4, 7, 2], "5": [0, 7],
+}
+
+/** Graus de l'acord per als arpegis i el baix: tercera, quinta i setena (o null). */
+export function chordDegrees(q: Quality): { third: number; fifth: number; seventh: number | null } {
+  const iv = INTERVALS[q]
+  const third = iv.find((x) => x >= 2 && x <= 5) ?? 7
+  const fifth = iv.find((x) => x >= 6 && x <= 8) ?? 7
+  const seventh = iv.find((x) => x >= 9 && x <= 11) ?? null
+  return { third, fifth, seventh }
+}
+
+/** Registre de l'acord del teclat: E3–E5. */
+const KEYS_LO = 52
+const KEYS_HI = 76
+
+/**
+ * Acord del teclat en posició tancada, dins E3–E5, amb el mínim moviment des de l'anterior
+ * (conducció de veus). Sense anterior, el més proper al centre del registre. Notes MIDI, de greu
+ * a aguda.
+ */
+export function keysVoicing(label: string, prev: readonly number[] | null): number[] | null {
+  const chord = parseChord(label)
+  if (!chord) return null
+  const pcs = [...new Set(INTERVALS[chord.quality].map((i) => (chord.root + i) % 12))]
+  const candidates: number[][] = []
+  for (let inv = 0; inv < pcs.length; inv++) {
+    const order = [...pcs.slice(inv), ...pcs.slice(0, inv)]
+    for (let base = KEYS_LO - 12; base <= KEYS_HI; base++) {
+      if (base % 12 !== order[0]) continue
+      const notes = [base]
+      for (const pc of order.slice(1)) {
+        let n = notes[notes.length - 1] + 1
+        while (n % 12 !== pc) n++
+        notes.push(n)
+      }
+      if (notes[0] >= KEYS_LO && notes[notes.length - 1] <= KEYS_HI) candidates.push(notes)
+    }
+  }
+  if (candidates.length === 0) return null
+  const target = prev && prev.length ? prev : [60, 64, 67]
+  const cost = (notes: number[]) =>
+    notes.reduce((sum, n) => sum + Math.min(...target.map((p) => Math.abs(n - p))), 0) +
+    target.reduce((sum, p) => sum + Math.min(...notes.map((n) => Math.abs(n - p))), 0)
+  let best = candidates[0]
+  let bestCost = cost(best)
+  for (const c of candidates.slice(1)) {
+    const k = cost(c)
+    if (k < bestCost) {
+      best = c
+      bestCost = k
+    }
+  }
+  return best
+}
